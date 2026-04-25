@@ -104,10 +104,11 @@ if __name__ == '__main__':
     print("="*60)
     print("Membership Inference Attack Demo Server")
     print("="*60)
+    print(f"Python executable: {PYTHON_EXEC}")
     print(f"Results file: {RESULTS_FILE}")
     print(f"Train script: {TRAIN_SCRIPT}")
     print(f"Static folder: {app.static_folder}")
     print("\nStarting server on http://localhost:9090")
     print("="*60)
     
-    app.run(debug=True, host='0.0.0.0', port=9090)
+    app.run(debug=False, host='0.0.0.0', port=9090)
