@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>普通训练 vs 差分隐私训练对比平台</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        
+        .config-panel {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        
+        .config-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .config-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .config-item {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .config-item label {
+            font-weight: 500;
+            color: #555;
+            font-size: 0.9rem;
+        }
+        
+        .config-item select,
+        .config-item input {
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        
+        .config-item select:focus,
+        .config-item input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+        
+        .config-section {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+        
+        .config-section h4 {
+            color: #666;
+            margin-bottom: 15px;
+            font-size: 1rem;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 14px 32px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .btn-secondary {
+            background: #f5f5f5;
+            color: #333;
+            border: 2px solid #ddd;
+        }
+        
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+        
+        .progress-section {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            display: none;
+        }
+        
+        .progress-section.active {
+            display: block;
+        }
+        
+        .progress-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .progress-title h3 {
+            color: #333;
+            font-size: 1.1rem;
+        }
+        
+        .progress-title span {
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        .progress-bar {
+            height: 12px;
+            background: #e0e0e0;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            border-radius: 6px;
+            transition: width 0.5s;
+        }
+        
+        .progress-message {
+            margin-top: 10px;
+            color: #666;
+            font-size: 0.95rem;
+        }
+        
+        .comparison-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+        
+        .side-panel {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        
+        .side-panel.vanilla {
+            border-top: 4px solid #4CAF50;
+        }
+        
+        .side-panel.dp {
+            border-top: 4px solid #FF5722;
+        }
+        
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .panel-header h2 {
+            font-size: 1.4rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .vanilla .panel-header h2 {
+            color: #2E7D32;
+        }
+        
+        .dp .panel-header h2 {
+            color: #E64A19;
+        }
+        
+        .badge {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        
+        .vanilla .badge {
+            background: #E8F5E9;
+            color: #2E7D32;
+        }
+        
+        .dp .badge {
+            background: #FBE9E7;
+            color: #E64A19;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+        }
+        
+        .stat-card .label {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        
+        .stat-card .value {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #333;
+        }
+        
+        .vanilla .stat-card .value {
+            color: #2E7D32;
+        }
+        
+        .dp .stat-card .value {
+            color: #E64A19;
+        }
+        
+        .charts-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .chart-wrapper {
+            background: #fafafa;
+            padding: 15px;
+            border-radius: 10px;
+        }
+        
+        .chart-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 10px;
+        }
+        
+        .summary-section {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            margin-bottom: 25px;
+            display: none;
+        }
+        
+        .summary-section.active {
+            display: block;
+        }
+        
+        .summary-title {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .summary-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+        
+        .summary-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 25px;
+            border-radius: 12px;
+        }
+        
+        .summary-card h4 {
+            font-size: 1rem;
+            color: #555;
+            margin-bottom: 10px;
+        }
+        
+        .summary-card .highlight {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .summary-card.negative .highlight {
+            color: #E64A19;
+        }
+        
+        .summary-card.positive .highlight {
+            color: #2E7D32;
+        }
+        
+        .summary-card .subtext {
+            font-size: 0.9rem;
+            color: #666;
+        }
+        
+        .summary-text {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 12px;
+            line-height: 1.8;
+            color: #444;
+            font-size: 1.05rem;
+        }
+        
+        .summary-text p {
+            margin-bottom: 15px;
+        }
+        
+        .summary-text p:last-child {
+            margin-bottom: 0;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+        
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+        
+        .empty-state p {
+            font-size: 1.1rem;
+        }
+        
+        .config-item .hint {
+            font-size: 0.8rem;
+            color: #888;
+            margin-top: 4px;
+        }
+        
+        @media (max-width: 1024px) {
+            .comparison-section {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 1.8rem;
+            }
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 普通训练 vs 差分隐私训练对比平台</h1>
+            <p>基于 Opacus 框架，直观对比 SGD 与 DP-SGD 的训练效果差异</p>
+        </div>
+        
+        <div class="config-panel">
+            <div class="config-title">
+                <span>⚙️ 训练配置</span>
+            </div>
+            <div class="config-grid">
+                <div class="config-item">
+                    <label for="dataset">数据集</label>
+                    <select id="dataset">
+                        <option value="mnist">MNIST (手写数字)</option>
+                        <option value="cifar10">CIFAR-10 (图像分类)</option>
+                    </select>
+                </div>
+                <div class="config-item">
+                    <label for="model">模型架构</label>
+                    <select id="model">
+                        <option value="cnn">CNN (卷积神经网络)</option>
+                        <option value="mlp">MLP (多层感知机)</option>
+                    </select>
+                </div>
+                <div class="config-item">
+                    <label for="epochs">训练轮数</label>
+                    <input type="number" id="epochs" value="5" min="1" max="50">
+                </div>
+                <div class="config-item">
+                    <label for="batch_size">批次大小</label>
+                    <input type="number" id="batch_size" value="64" min="16" max="256">
+                </div>
+            </div>
+            
+            <div class="config-section">
+                <h4>📊 训练参数</h4>
+                <div class="config-grid">
+                    <div class="config-item">
+                        <label for="lr">学习率</label>
+                        <input type="number" id="lr" value="0.1" step="0.01" min="0.001" max="1">
+                        <span class="hint">推荐: 0.01 - 0.1</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="config-section">
+                <h4>🔒 差分隐私参数 (仅 DP-SGD)</h4>
+                <div class="config-grid">
+                    <div class="config-item">
+                        <label for="sigma">噪声乘数 (σ)</label>
+                        <input type="number" id="sigma" value="1.0" step="0.1" min="0.1" max="5">
+                        <span class="hint">越大隐私保护越强</span>
+                    </div>
+                    <div class="config-item">
+                        <label for="max_grad_norm">梯度裁剪范数</label>
+                        <input type="number" id="max_grad_norm" value="1.0" step="0.1" min="0.1" max="5">
+                        <span class="hint">限制单样本梯度影响</span>
+                    </div>
+                    <div class="config-item">
+                        <label for="delta">目标 δ</label>
+                        <input type="number" id="delta" value="0.00001" step="0.00001" min="0.000001">
+                        <span class="hint">通常设为 1/N</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="button-group">
+                <button id="startBtn" class="btn btn-primary">
+                    <span>🚀</span> 开始对比训练
+                </button>
+                <button id="stopBtn" class="btn btn-secondary" disabled>
+                    <span>⏹️</span> 停止训练
+                </button>
+            </div>
+        </div>
+        
+        <div id="progressSection" class="progress-section">
+            <div class="progress-title">
+                <h3>🔄 训练进行中</h3>
+                <span id="progressText">0 / 0 轮</span>
+            </div>
+            <div class="progress-bar">
+                <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <div id="progressMessage" class="progress-message">初始化中...</div>
+        </div>
+        
+        <div class="comparison-section">
+            <div class="side-panel vanilla">
+                <div class="panel-header">
+                    <h2>
+                        <span>📈</span> 普通 SGD 训练
+                    </h2>
+                    <span class="badge">无隐私保护</span>
+                </div>
+                <div id="vanillaStats" class="stats-grid">
+                    <div class="stat-card">
+                        <div class="label">最终准确率</div>
+                        <div class="value">--</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">训练总耗时</div>
+                        <div class="value">--</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">最终训练 Loss</div>
+                        <div class="value">--</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">最终测试 Loss</div>
+                        <div class="value">--</div>
+                    </div>
+                </div>
+                <div class="charts-container">
+                    <div class="chart-wrapper">
+                        <div class="chart-title">训练准确率变化</div>
+                        <canvas id="vanillaTrainAccChart"></canvas>
+                    </div>
+                    <div class="chart-wrapper">
+                        <div class="chart-title">训练 Loss 变化</div>
+                        <canvas id="vanillaTrainLossChart"></canvas>
+                    </div>
+                    <div class="chart-wrapper">
+                        <div class="chart-title">测试准确率变化</div>
+                        <canvas id="vanillaTestAccChart"></canvas>
+                    </div>
+                    <div class="chart-wrapper">
+                        <div class="chart-title">测试 Loss 变化</div>
+                        <canvas id="vanillaTestLossChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="side-panel dp">
+                <div class="panel-header">
+                    <h2>
+                        <span>🔒</span> DP-SGD 差分隐私训练
+                    </h2>
+                    <span class="badge">有隐私保护</span>
+                </div>
+                <div id="dpStats" class="stats-grid">
+                    <div class="stat-card">
+                        <div class="label">最终准确率</div>
+                        <div class="value">--</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">训练总耗时</div>
+                        <div class="value">--</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">隐私预算 ε</div>
+                        <div class="value">--</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">隐私参数 δ</div>
+                        <div class="value">--</div>
+                    </div>
+                </div>
+                <div class="charts-container">
+                    <div class="chart-wrapper">
+                        <div class="chart-title">训练准确率变化</div>
+                        <canvas id="dpTrainAccChart"></canvas>
+                    </div>
+                    <div class="chart-wrapper">
+                        <div class="chart-title">训练 Loss 变化</div>
+                        <canvas id="dpTrainLossChart"></canvas>
+                    </div>
+                    <div class="chart-wrapper">
+                        <div class="chart-title">测试准确率变化</div>
+                        <canvas id="dpTestAccChart"></canvas>
+                    </div>
+                    <div class="chart-wrapper">
+                        <div class="chart-title">测试 Loss 变化</div>
+                        <canvas id="dpTestLossChart"></canvas>
+                    </div>
+                    <div class="chart-wrapper">
+                        <div class="chart-title">隐私预算 ε 变化</div>
+                        <canvas id="dpEpsilonChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="summarySection" class="summary-section">
+            <h3 class="summary-title">
+                <span>📋</span> 训练对比总结
+            </h3>
+            <div class="summary-content">
+                <div class="summary-card negative">
+                    <h4>准确率下降</h4>
+                    <div id="accDrop" class="highlight">--</div>
+                    <div id="accDropPercent" class="subtext">相对于普通训练</div>
+                </div>
+                <div class="summary-card positive">
+                    <h4>隐私保护强度</h4>
+                    <div id="privacyLevel" class="highlight">--</div>
+                    <div id="privacyDesc" class="subtext">差分隐私预算</div>
+                </div>
+                <div class="summary-card">
+                    <h4>训练时间对比</h4>
+                    <div id="timeRatio" class="highlight">--</div>
+                    <div id="timeDesc" class="subtext">DP 相对于普通训练</div>
+                </div>
+            </div>
+            <div id="summaryText" class="summary-text">
+                <p>请先开始训练以查看对比总结...</p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let charts = {};
+        let statusPoller = null;
+        let isTraining = false;
+        
+        const chartOptions = {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'top'
+                }
+            },
+            scales: {
+                x: {
+                    title: {
+                        display: true,
+                        text: '训练轮数'
+                    }
+                },
+                y: {
+                    beginAtZero: false
+                }
+            }
+        };
+        
+        function initCharts() {
+            const chartConfigs = [
+                { id: 'vanillaTrainAccChart', label: '普通 SGD - 训练准确率', color: '#4CAF50' },
+                { id: 'vanillaTrainLossChart', label: '普通 SGD - 训练 Loss', color: '#4CAF50' },
+                { id: 'vanillaTestAccChart', label: '普通 SGD - 测试准确率', color: '#4CAF50' },
+                { id: 'vanillaTestLossChart', label: '普通 SGD - 测试 Loss', color: '#4CAF50' },
+                { id: 'dpTrainAccChart', label: 'DP-SGD - 训练准确率', color: '#FF5722' },
+                { id: 'dpTrainLossChart', label: 'DP-SGD - 训练 Loss', color: '#FF5722' },
+                { id: 'dpTestAccChart', label: 'DP-SGD - 测试准确率', color: '#FF5722' },
+                { id: 'dpTestLossChart', label: 'DP-SGD - 测试 Loss', color: '#FF5722' },
+                { id: 'dpEpsilonChart', label: '隐私预算 ε', color: '#9C27B0' },
+            ];
+            
+            chartConfigs.forEach(config => {
+                const ctx = document.getElementById(config.id).getContext('2d');
+                charts[config.id] = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: [],
+                        datasets: [{
+                            label: config.label,
+                            data: [],
+                            borderColor: config.color,
+                            backgroundColor: config.color + '20',
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointHoverRadius: 6
+                        }]
+                    },
+                    options: { ...chartOptions }
+                });
+            });
+        }
+        
+        function updateChart(chartId, labels, data) {
+            const chart = charts[chartId];
+            if (chart) {
+                chart.data.labels = labels;
+                chart.data.datasets[0].data = data;
+                chart.update('none');
+            }
+        }
+        
+        function updateStats(vanilla, dp, config) {
+            const vanillaStats = document.getElementById('vanillaStats');
+            vanillaStats.innerHTML = `
+                <div class="stat-card">
+                    <div class="label">最终准确率</div>
+                    <div class="value">${(vanilla.test_accuracy[vanilla.test_accuracy.length - 1] * 100).toFixed(2)}%</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">训练总耗时</div>
+                    <div class="value">${vanilla.epoch_times.reduce((a, b) => a + b, 0).toFixed(2)}s</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">最终训练 Loss</div>
+                    <div class="value">${vanilla.train_loss[vanilla.train_loss.length - 1].toFixed(4)}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">最终测试 Loss</div>
+                    <div class="value">${vanilla.test_loss[vanilla.test_loss.length - 1].toFixed(4)}</div>
+                </div>
+            `;
+            
+            const dpStats = document.getElementById('dpStats');
+            dpStats.innerHTML = `
+                <div class="stat-card">
+                    <div class="label">最终准确率</div>
+                    <div class="value">${(dp.test_accuracy[dp.test_accuracy.length - 1] * 100).toFixed(2)}%</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">训练总耗时</div>
+                    <div class="value">${dp.epoch_times.reduce((a, b) => a + b, 0).toFixed(2)}s</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">隐私预算 ε</div>
+                    <div class="value">${dp.epsilon[dp.epsilon.length - 1].toFixed(4)}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">隐私参数 δ</div>
+                    <div class="value">${config.delta}</div>
+                </div>
+            `;
+        }
+        
+        function updateSummary(summary, config) {
+            const summarySection = document.getElementById('summarySection');
+            summarySection.classList.add('active');
+            
+            document.getElementById('accDrop').textContent = 
+                (summary.accuracy_drop * 100).toFixed(2) + '%';
+            document.getElementById('accDropPercent').textContent = 
+                `下降 ${summary.accuracy_drop_percent.toFixed(2)}% 相对于普通训练`;
+            
+            const epsilon = summary.final_epsilon;
+            let privacyLevel = '';
+            let privacyDesc = '';
+            if (epsilon < 2) {
+                privacyLevel = '强保护';
+                privacyDesc = `ε = ${epsilon.toFixed(2)}，隐私保护非常强`;
+            } else if (epsilon < 5) {
+                privacyLevel = '中等保护';
+                privacyDesc = `ε = ${epsilon.toFixed(2)}，隐私保护适中`;
+            } else {
+                privacyLevel = '弱保护';
+                privacyDesc = `ε = ${epsilon.toFixed(2)}，隐私保护较弱`;
+            }
+            document.getElementById('privacyLevel').textContent = privacyLevel;
+            document.getElementById('privacyDesc').textContent = privacyDesc;
+            
+            document.getElementById('timeRatio').textContent = 
+                summary.time_ratio.toFixed(2) + 'x';
+            document.getElementById('timeDesc').textContent = 
+                `DP 训练慢 ${((summary.time_ratio - 1) * 100).toFixed(0)}%`;
+            
+            const modelType = config.model === 'cnn' ? '卷积神经网络 (CNN)' : '多层感知机 (MLP)';
+            const datasetType = config.dataset === 'mnist' ? 'MNIST 手写数字数据集' : 'CIFAR-10 图像分类数据集';
+            
+            const summaryText = document.getElementById('summaryText');
+            summaryText.innerHTML = `
+                <p><strong>📊 训练配置：</strong>使用 ${modelType} 在 ${datasetType} 上进行了 ${config.epochs} 轮训练。普通 SGD 最终准确率为 ${(summary.final_accuracy_vanilla * 100).toFixed(2)}%，而 DP-SGD 为 ${(summary.final_accuracy_dp * 100).toFixed(2)}%。</p>
+                <p><strong>📉 准确率下降：</strong>差分隐私训练导致准确率下降了 ${(summary.accuracy_drop * 100).toFixed(2)} 个百分点 (${summary.accuracy_drop_percent.toFixed(2)}%)。这是为了保护训练数据隐私所付出的必要代价。</p>
+                <p><strong>🔒 隐私保护分析：</strong>本次训练使用了 σ = ${config.sigma} 的噪声乘数和 ${config.max_grad_norm} 的梯度裁剪范数，最终达到的隐私预算为 ε = ${summary.final_epsilon.toFixed(2)}，δ = ${summary.delta}。根据差分隐私的定义，这意味着任何单个训练样本的存在或不存在最多只会将模型输出的概率改变约 e^ε ≈ ${Math.exp(summary.final_epsilon).toFixed(2)} 倍。</p>
+                <p><strong>⏱️ 性能开销：</strong>DP-SGD 训练耗时是普通 SGD 的 ${summary.time_ratio.toFixed(2)} 倍。这主要是由于差分隐私需要：(1) 按样本计算梯度以进行裁剪；(2) 向梯度添加高斯噪声；(3) 使用特殊的隐私会计计算隐私成本。</p>
+                <p><strong>💡 建议：</strong>如果准确率下降过大，可以尝试：(1) 增加训练轮数；(2) 调整学习率；(3) 减小噪声乘数 σ（但会降低隐私保护）；(4) 调整梯度裁剪范数。</p>
+            `;
+        }
+        
+        async function getStatus() {
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                console.error('获取状态失败:', error);
+                return null;
+            }
+        }
+        
+        async function getResult() {
+            try {
+                const response = await fetch('/api/result');
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                console.error('获取结果失败:', error);
+                return null;
+            }
+        }
+        
+        function updateProgress(status) {
+            const progressSection = document.getElementById('progressSection');
+            const progressFill = document.getElementById('progressFill');
+            const progressText = document.getElementById('progressText');
+            const progressMessage = document.getElementById('progressMessage');
+            
+            if (status.running) {
+                progressSection.classList.add('active');
+                const progress = status.total > 0 ? (status.progress / status.total) * 100 : 0;
+                progressFill.style.width = progress + '%';
+                progressText.textContent = `${status.progress} / ${status.total} 轮`;
+                progressMessage.textContent = status.message || '训练中...';
+            } else {
+                progressSection.classList.remove('active');
+            }
+        }
+        
+        async function pollStatus() {
+            const status = await getStatus();
+            if (!status) return;
+            
+            updateProgress(status);
+            
+            if (status.running) {
+                if (status.has_result) {
+                    const result = await getResult();
+                    if (result && result.success) {
+                        displayResults(result.data);
+                    }
+                }
+            } else {
+                if (statusPoller) {
+                    clearInterval(statusPoller);
+                    statusPoller = null;
+                }
+                
+                if (isTraining) {
+                    isTraining = false;
+                    document.getElementById('startBtn').disabled = false;
+                    document.getElementById('startBtn').innerHTML = '<span>🚀</span> 开始对比训练';
+                    document.getElementById('stopBtn').disabled = true;
+                    
+                    if (status.has_result || status.error) {
+                        if (status.error) {
+                            alert('训练出错: ' + status.error);
+                        } else {
+                            const result = await getResult();
+                            if (result && result.success) {
+                                displayResults(result.data);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        function displayResults(data) {
+            const vanilla = data.vanilla;
+            const dp = data.dp;
+            const summary = data.summary;
+            const config = data.config;
+            
+            const epochs = Array.from({ length: vanilla.train_loss.length }, (_, i) => i + 1);
+            
+            updateChart('vanillaTrainAccChart', epochs, 
+                vanilla.train_accuracy.map(v => (v * 100).toFixed(2)));
+            updateChart('vanillaTrainLossChart', epochs, 
+                vanilla.train_loss.map(v => v.toFixed(4)));
+            updateChart('vanillaTestAccChart', epochs, 
+                vanilla.test_accuracy.map(v => (v * 100).toFixed(2)));
+            updateChart('vanillaTestLossChart', epochs, 
+                vanilla.test_loss.map(v => v.toFixed(4)));
+            
+            updateChart('dpTrainAccChart', epochs, 
+                dp.train_accuracy.map(v => (v * 100).toFixed(2)));
+            updateChart('dpTrainLossChart', epochs, 
+                dp.train_loss.map(v => v.toFixed(4)));
+            updateChart('dpTestAccChart', epochs, 
+                dp.test_accuracy.map(v => (v * 100).toFixed(2)));
+            updateChart('dpTestLossChart', epochs, 
+                dp.test_loss.map(v => v.toFixed(4)));
+            updateChart('dpEpsilonChart', epochs, 
+                dp.epsilon.map(v => v.toFixed(4)));
+            
+            updateStats(vanilla, dp, config);
+            updateSummary(summary, config);
+        }
+        
+        async function startTraining() {
+            const config = {
+                dataset: document.getElementById('dataset').value,
+                model: document.getElementById('model').value,
+                epochs: parseInt(document.getElementById('epochs').value),
+                batch_size: parseInt(document.getElementById('batch_size').value),
+                lr: parseFloat(document.getElementById('lr').value),
+                sigma: parseFloat(document.getElementById('sigma').value),
+                max_grad_norm: parseFloat(document.getElementById('max_grad_norm').value),
+                delta: parseFloat(document.getElementById('delta').value),
+                device: 'cpu'
+            };
+            
+            try {
+                const response = await fetch('/api/train', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(config)
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    isTraining = true;
+                    document.getElementById('startBtn').disabled = true;
+                    document.getElementById('startBtn').innerHTML = '<span class="spinner"></span> 训练中...';
+                    document.getElementById('stopBtn').disabled = false;
+                    
+                    statusPoller = setInterval(pollStatus, 2000);
+                } else {
+                    alert(data.message);
+                }
+            } catch (error) {
+                console.error('启动训练失败:', error);
+                alert('启动训练失败: ' + error.message);
+            }
+        }
+        
+        async function stopTraining() {
+            try {
+                await fetch('/api/stop', { method: 'POST' });
+            } catch (error) {
+                console.error('停止训练失败:', error);
+            }
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            
+            document.getElementById('startBtn').addEventListener('click', startTraining);
+            document.getElementById('stopBtn').addEventListener('click', stopTraining);
+        });
+    </script>
+</body>
+</html>
