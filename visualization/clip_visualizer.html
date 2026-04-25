@@ -258,29 +258,46 @@
             line-height: 1.5;
         }
         
-        .axis-label {
+        .axis-info-panel {
             position: absolute;
-            color: #00d4ff;
+            top: 20px;
+            right: 340px;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            padding: 12px;
+            z-index: 100;
+        }
+        
+        .axis-info-panel h4 {
+            color: #e0e0e0;
+            margin-bottom: 10px;
             font-size: 0.9rem;
-            font-weight: bold;
-            text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
         }
         
-        #x-label {
-            bottom: 100px;
-            right: 300px;
+        .axis-info-row {
+            display: flex;
+            align-items: center;
+            margin: 6px 0;
+            font-size: 0.85rem;
         }
         
-        #y-label {
-            bottom: 50px;
-            left: 50%;
-            transform: translateX(-50%);
+        .axis-color-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+            margin-right: 10px;
+            box-shadow: 0 0 8px currentColor;
         }
         
-        #z-label {
-            top: 50%;
-            left: 340px;
-            transform: translateY(-50%) rotate(-90deg);
+        .axis-x { background-color: #ff6b6b; color: #ff6b6b; }
+        .axis-y { background-color: #4ecdc4; color: #4ecdc4; }
+        .axis-z { background-color: #ffe66d; color: #ffe66d; }
+        
+        .axis-meaning {
+            color: #b0b0b0;
+            margin-left: auto;
         }
     </style>
 </head>
@@ -399,9 +416,24 @@
                     <span>1.0</span>
                 </div>
             </div>
-            <div class="axis-label" id="x-label">Layers (X)</div>
-            <div class="axis-label" id="y-label">Batches (Y)</div>
-            <div class="axis-label" id="z-label">Clip Ratio (Z)</div>
+            <div class="axis-info-panel" id="axis-legend">
+                <h4>Coordinate System</h4>
+                <div class="axis-info-row">
+                    <div class="axis-color-dot axis-x"></div>
+                    <span style="color: #ff6b6b; font-weight: bold;">X Axis</span>
+                    <span class="axis-meaning">Layers</span>
+                </div>
+                <div class="axis-info-row">
+                    <div class="axis-color-dot axis-y"></div>
+                    <span style="color: #4ecdc4; font-weight: bold;">Y Axis</span>
+                    <span class="axis-meaning">Batches</span>
+                </div>
+                <div class="axis-info-row">
+                    <div class="axis-color-dot axis-z"></div>
+                    <span style="color: #ffe66d; font-weight: bold;">Z Axis</span>
+                    <span class="axis-meaning">Clip Ratio</span>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -604,6 +636,98 @@
             grid.forEach(g => scene.remove(g));
         }
         
+        function createTextSprite(text, color, size = 1) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 256;
+            canvas.height = 128;
+            
+            ctx.fillStyle = 'rgba(0, 0, 0, 0)';
+            ctx.fillRect(0, 0, 256, 128);
+            
+            ctx.font = 'bold 80px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 15;
+            ctx.fillText(text, 128, 64);
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            const material = new THREE.SpriteMaterial({ 
+                map: texture,
+                transparent: true
+            });
+            const sprite = new THREE.Sprite(material);
+            sprite.scale.set(size, size * 0.5, 1);
+            sprite.userData = { isAxis: true };
+            return sprite;
+        }
+        
+        function createArrowedAxis(start, end, color, labelText = '') {
+            const axisGroup = new THREE.Group();
+            axisGroup.userData = { isAxis: true };
+            
+            const direction = new THREE.Vector3().subVectors(end, start);
+            const length = direction.length();
+            const arrowLength = Math.min(length * 0.15, 2);
+            const lineLength = length - arrowLength;
+            
+            const lineEnd = new THREE.Vector3().copy(start).add(
+                direction.clone().normalize().multiplyScalar(lineLength)
+            );
+            
+            const lineGeometry = new THREE.BufferGeometry().setFromPoints([start, lineEnd]);
+            const lineMaterial = new THREE.LineBasicMaterial({ 
+                color: color, 
+                linewidth: 2,
+                transparent: true,
+                opacity: 0.9
+            });
+            const line = new THREE.Line(lineGeometry, lineMaterial);
+            axisGroup.add(line);
+            
+            const arrowGroup = new THREE.Group();
+            const coneHeight = arrowLength * 0.6;
+            const coneRadius = arrowLength * 0.2;
+            
+            const coneGeometry = new THREE.ConeGeometry(coneRadius, coneHeight, 8);
+            const coneMaterial = new THREE.MeshBasicMaterial({ 
+                color: color,
+                transparent: true,
+                opacity: 0.9
+            });
+            const cone = new THREE.Mesh(coneGeometry, coneMaterial);
+            
+            cone.position.copy(end);
+            cone.lookAt(new THREE.Vector3().addVectors(end, direction));
+            cone.rotateX(-Math.PI / 2);
+            arrowGroup.add(cone);
+            
+            const diskGeometry = new THREE.CircleGeometry(coneRadius * 1.2, 16);
+            const diskMaterial = new THREE.MeshBasicMaterial({ 
+                color: color,
+                transparent: true,
+                opacity: 0.7,
+                side: THREE.DoubleSide
+            });
+            const disk = new THREE.Mesh(diskGeometry, diskMaterial);
+            disk.position.copy(lineEnd);
+            disk.lookAt(new THREE.Vector3().addVectors(end, direction));
+            arrowGroup.add(disk);
+            
+            axisGroup.add(arrowGroup);
+            
+            if (labelText) {
+                const labelSprite = createTextSprite(labelText, color, 1.5);
+                const labelOffset = direction.clone().normalize().multiplyScalar(arrowLength * 1.5);
+                labelSprite.position.copy(end).add(labelOffset);
+                axisGroup.add(labelSprite);
+            }
+            
+            return axisGroup;
+        }
+        
         function createAxisLabels(numLayers, numBatches) {
             const gridHelper = new THREE.GridHelper(
                 Math.max(numLayers, numBatches) + 2,
@@ -615,22 +739,68 @@
             gridHelper.userData = { isGrid: true };
             scene.add(gridHelper);
             
+            const xColor = 0xff6b6b;
+            const yColor = 0x4ecdc4;
+            const zColor = 0xffe66d;
+            
+            const xExtent = Math.max(numLayers, 8);
+            const yExtent = Math.max(numBatches, 8);
+            const zExtent = 8;
+            
+            const xAxis = createArrowedAxis(
+                new THREE.Vector3(-xExtent / 2 - 1, 0, 0),
+                new THREE.Vector3(xExtent / 2 + 1, 0, 0),
+                xColor,
+                'X'
+            );
+            scene.add(xAxis);
+            
+            const yAxis = createArrowedAxis(
+                new THREE.Vector3(0, 0, -yExtent / 2 - 1),
+                new THREE.Vector3(0, 0, yExtent / 2 + 1),
+                yColor,
+                'Y'
+            );
+            scene.add(yAxis);
+            
+            const zAxis = createArrowedAxis(
+                new THREE.Vector3(-numLayers / 2 - 2, 0, numBatches / 2 + 2),
+                new THREE.Vector3(-numLayers / 2 - 2, zExtent, numBatches / 2 + 2),
+                zColor,
+                'Z'
+            );
+            scene.add(zAxis);
+            
+            const xLabel = createTextSprite('Layers', '#ff6b6b', 2);
+            xLabel.position.set(0, 0, -yExtent / 2 - 3);
+            scene.add(xLabel);
+            
+            const yLabel = createTextSprite('Batches', '#4ecdc4', 2);
+            yLabel.position.set(-xExtent / 2 - 3, 0, 0);
+            yLabel.rotation.y = Math.PI / 2;
+            scene.add(yLabel);
+            
+            const zLabel = createTextSprite('Clip Ratio', '#ffe66d', 2);
+            zLabel.position.set(-numLayers / 2 - 4, zExtent / 2, numBatches / 2 + 2);
+            scene.add(zLabel);
+            
             const layerLabels = currentData.layers;
             for (let i = 0; i < numLayers; i++) {
+                const shortName = layerLabels[i] ? layerLabels[i].split('.').pop() : `L${i}`;
                 const canvas = document.createElement('canvas');
                 const ctx = canvas.getContext('2d');
-                canvas.width = 256;
+                canvas.width = 512;
                 canvas.height = 64;
-                ctx.fillStyle = '#00d4ff';
-                ctx.font = 'bold 20px Arial';
+                ctx.fillStyle = '#ff6b6b';
+                ctx.font = 'bold 32px Arial';
                 ctx.textAlign = 'center';
-                ctx.fillText(layerLabels[i] || `L${i}`, 128, 40);
+                ctx.fillText(shortName, 256, 40);
                 
                 const texture = new THREE.CanvasTexture(canvas);
-                const material = new THREE.SpriteMaterial({ map: texture });
+                const material = new THREE.SpriteMaterial({ map: texture, transparent: true });
                 const sprite = new THREE.Sprite(material);
-                sprite.position.set(i - numLayers / 2 + 0.5, 0.2, -numBatches / 2 - 1);
-                sprite.scale.set(2, 0.5, 1);
+                sprite.position.set(i - numLayers / 2 + 0.5, 0.1, -numBatches / 2 - 1.5);
+                sprite.scale.set(3, 0.4, 1);
                 sprite.userData = { isAxis: true };
                 scene.add(sprite);
             }
@@ -641,16 +811,16 @@
                 const ctx = canvas.getContext('2d');
                 canvas.width = 128;
                 canvas.height = 64;
-                ctx.fillStyle = '#00d4ff';
-                ctx.font = 'bold 16px Arial';
+                ctx.fillStyle = '#4ecdc4';
+                ctx.font = 'bold 28px Arial';
                 ctx.textAlign = 'center';
-                ctx.fillText(`B${i + batchStart}`, 64, 40);
+                ctx.fillText(`${i + batchStart}`, 64, 40);
                 
                 const texture = new THREE.CanvasTexture(canvas);
-                const material = new THREE.SpriteMaterial({ map: texture });
+                const material = new THREE.SpriteMaterial({ map: texture, transparent: true });
                 const sprite = new THREE.Sprite(material);
-                sprite.position.set(-numLayers / 2 - 1, 0.2, i - numBatches / 2 + 0.5);
-                sprite.scale.set(1, 0.5, 1);
+                sprite.position.set(-numLayers / 2 - 1.5, 0.1, i - numBatches / 2 + 0.5);
+                sprite.scale.set(1.2, 0.6, 1);
                 sprite.userData = { isAxis: true };
                 scene.add(sprite);
             }
