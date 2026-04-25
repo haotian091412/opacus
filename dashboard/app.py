@@ -21,7 +21,7 @@ from torchvision import datasets, transforms
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'privacy-dashboard-secret'
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading', logger=True, engineio_logger=False)
 
 MNIST_MEAN = 0.1307
 MNIST_STD = 0.3081
@@ -130,6 +130,8 @@ def test_model(model, device, test_loader):
 
 
 def broadcast_metrics(metrics: Dict, metric_type: str):
+    print(f"[DEBUG] 广播 {metric_type} 指标: {metrics}")
+    
     with training_state.lock:
         if metric_type == 'step':
             training_state.step_metrics.append(metrics.copy())
@@ -143,7 +145,9 @@ def broadcast_metrics(metrics: Dict, metric_type: str):
     socketio.emit('metrics_update', {
         'type': metric_type,
         'data': metrics
-    })
+    }, broadcast=True)
+    
+    print(f"[DEBUG] 已发送 {metric_type} 指标到客户端")
 
 
 def check_epsilon_warning(epsilon: float) -> Optional[str]:
@@ -158,7 +162,9 @@ def train_with_dp():
     config = training_state.config
     device = torch.device(config['device'])
     
+    print("[训练] 开始准备数据...")
     train_loader, test_loader = get_data_loaders(config)
+    print("[训练] 数据准备完成")
     
     model = SampleConvNet().to(device)
     optimizer = optim.SGD(model.parameters(), lr=config['lr'], momentum=0)
@@ -174,13 +180,18 @@ def train_with_dp():
     
     criterion = nn.CrossEntropyLoss()
     
+    print(f"[训练] 开始训练，共 {config['epochs']} 个 epoch")
+    
     for epoch in range(1, config['epochs'] + 1):
         if training_state.should_stop:
+            print("[训练] 收到停止信号")
             break
             
         training_state.epoch = epoch
         model.train()
         epoch_losses = []
+        
+        print(f"[训练] Epoch {epoch} 开始...")
         
         for batch_idx, (data, target) in enumerate(train_loader):
             if training_state.should_stop:
@@ -211,10 +222,14 @@ def train_with_dp():
             }
             broadcast_metrics(step_metrics, 'step')
             
-            time.sleep(0.01)
+            socketio.sleep(0.02)
         
         avg_loss = np.mean(epoch_losses)
+        print(f"[训练] Epoch {epoch} 训练完成，平均 Loss: {avg_loss:.4f}")
+        
+        print(f"[训练] Epoch {epoch} 开始测试...")
         test_loss, accuracy = test_model(model, device, test_loader)
+        print(f"[训练] Epoch {epoch} 测试完成，Accuracy: {accuracy:.2f}%")
         
         epsilon = privacy_engine.accountant.get_epsilon(delta=config['delta'])
         warning_level = check_epsilon_warning(epsilon)
@@ -232,7 +247,8 @@ def train_with_dp():
     
     training_state.is_running = False
     training_state.should_stop = False
-    socketio.emit('training_complete')
+    print("[训练] 训练完成！")
+    socketio.emit('training_complete', broadcast=True)
 
 
 @app.route('/')
@@ -242,6 +258,7 @@ def index():
 
 @socketio.on('connect')
 def handle_connect():
+    print("[WebSocket] 客户端已连接")
     emit('connected', {
         'config': training_state.config,
         'step_metrics': training_state.step_metrics,
@@ -250,8 +267,15 @@ def handle_connect():
     })
 
 
+@socketio.on('disconnect')
+def handle_disconnect():
+    print("[WebSocket] 客户端已断开")
+
+
 @socketio.on('start_training')
 def handle_start_training(config_update=None):
+    print(f"[WebSocket] 收到开始训练请求, config_update: {config_update}")
+    
     if training_state.is_running:
         emit('error', {'message': 'Training is already running'})
         return
@@ -268,15 +292,17 @@ def handle_start_training(config_update=None):
         training_state.step_metrics = []
         training_state.epoch_metrics = []
     
-    socketio.emit('training_started', {'config': training_state.config})
+    print("[WebSocket] 广播 training_started 事件")
+    socketio.emit('training_started', {'config': training_state.config}, broadcast=True)
     
-    thread = threading.Thread(target=train_with_dp)
-    thread.daemon = True
-    thread.start()
+    print("[WebSocket] 启动训练线程")
+    socketio.start_background_task(train_with_dp)
 
 
 @socketio.on('stop_training')
 def handle_stop_training():
+    print("[WebSocket] 收到停止训练请求")
+    
     if training_state.is_running:
         training_state.should_stop = True
         emit('training_stopping')
@@ -311,4 +337,4 @@ if __name__ == '__main__':
     print(f"服务地址: http://localhost:8080")
     print("请确保已安装依赖: pip install flask flask-socketio opacus torch torchvision")
     print("=" * 60)
-    socketio.run(app, host='0.0.0.0', port=8080, debug=True, allow_unsafe_werkzeug=True)
+    socketio.run(app, host='0.0.0.0', port=8080, debug=False, use_reloader=False)
