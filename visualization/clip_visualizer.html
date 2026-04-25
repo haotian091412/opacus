@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gradient Clip Statistics 3D Visualization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: #ffffff;
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+        
+        #sidebar {
+            width: 320px;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        #main-content {
+            flex: 1;
+            position: relative;
+        }
+        
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+        }
+        
+        h1 {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #00d4ff;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+        
+        h2 {
+            font-size: 1rem;
+            margin: 15px 0 10px;
+            color: #e0e0e0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 5px;
+        }
+        
+        .control-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.85rem;
+            color: #b0b0b0;
+        }
+        
+        select, input[type="range"], input[type="number"], input[type="file"] {
+            width: 100%;
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            color: #ffffff;
+            font-size: 0.9rem;
+        }
+        
+        select option {
+            background: #1a1a2e;
+            color: #ffffff;
+        }
+        
+        input[type="range"] {
+            padding: 0;
+            height: 6px;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #00d4ff;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+        
+        .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            padding: 5px 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+        
+        .checkbox-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .checkbox-item input {
+            margin-right: 6px;
+        }
+        
+        .stats-panel {
+            background: rgba(0, 212, 255, 0.1);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 10px;
+        }
+        
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            font-size: 0.85rem;
+        }
+        
+        .stat-label {
+            color: #b0b0b0;
+        }
+        
+        .stat-value {
+            color: #00d4ff;
+            font-weight: bold;
+        }
+        
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.2rem;
+            color: #00d4ff;
+        }
+        
+        #info-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+            max-width: 300px;
+            display: none;
+        }
+        
+        #info-panel h3 {
+            color: #00d4ff;
+            margin-bottom: 10px;
+            font-size: 1rem;
+        }
+        
+        #info-panel p {
+            font-size: 0.85rem;
+            color: #e0e0e0;
+            margin: 3px 0;
+        }
+        
+        #legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+        }
+        
+        #legend h4 {
+            color: #e0e0e0;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+        }
+        
+        #legend-gradient {
+            width: 150px;
+            height: 20px;
+            border-radius: 3px;
+        }
+        
+        #legend-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 5px;
+            font-size: 0.75rem;
+            color: #b0b0b0;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 10px;
+            background: linear-gradient(135deg, #00d4ff 0%, #0099cc 100%);
+            border: none;
+            border-radius: 5px;
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 5px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 212, 255, 0.4);
+        }
+        
+        .btn.secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+        }
+        
+        .range-display {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: #b0b0b0;
+            margin-top: 3px;
+        }
+        
+        #help-text {
+            margin-top: auto;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 0.75rem;
+            color: #808080;
+            line-height: 1.5;
+        }
+        
+        .axis-label {
+            position: absolute;
+            color: #00d4ff;
+            font-size: 0.9rem;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+        
+        #x-label {
+            bottom: 100px;
+            right: 300px;
+        }
+        
+        #y-label {
+            bottom: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        
+        #z-label {
+            top: 50%;
+            left: 340px;
+            transform: translateY(-50%) rotate(-90deg);
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="sidebar">
+            <h1>Gradient Clip Visualizer</h1>
+            
+            <h2>Data Source</h2>
+            <div class="control-group">
+                <label for="data-file">Load Clip Statistics JSON:</label>
+                <input type="file" id="data-file" accept=".json">
+            </div>
+            <div class="control-group">
+                <button class="btn secondary" id="load-sample">Load Sample Data</button>
+            </div>
+            
+            <h2>Visualization Type</h2>
+            <div class="control-group">
+                <select id="viz-type">
+                    <option value="bars">3D Bars</option>
+                    <option value="surface">Surface Plot</option>
+                    <option value="heatmap">Heatmap (Top-Down)</option>
+                </select>
+            </div>
+            
+            <h2>Layer Selection</h2>
+            <div class="control-group">
+                <div class="checkbox-group" id="layer-checkboxes">
+                </div>
+            </div>
+            <div class="control-group">
+                <button class="btn secondary" id="select-all-layers">Select All</button>
+                <button class="btn secondary" id="deselect-all-layers">Deselect All</button>
+            </div>
+            
+            <h2>Batch Range</h2>
+            <div class="control-group">
+                <label for="batch-start">Start Batch:</label>
+                <input type="range" id="batch-start" min="0" max="100" value="0">
+                <div class="range-display">
+                    <span id="batch-start-val">0</span>
+                    <span id="batch-end-val">100</span>
+                </div>
+                <label for="batch-end" style="margin-top: 10px;">End Batch:</label>
+                <input type="range" id="batch-end" min="0" max="100" value="100">
+            </div>
+            
+            <h2>Display Options</h2>
+            <div class="control-group">
+                <label for="bar-width">Bar Width:</label>
+                <input type="range" id="bar-width" min="0.2" max="0.9" step="0.1" value="0.7">
+            </div>
+            <div class="control-group">
+                <label for="height-scale">Height Scale:</label>
+                <input type="range" id="height-scale" min="0.5" max="3" step="0.1" value="1.5">
+            </div>
+            <div class="control-group">
+                <label for="color-scheme">Color Scheme:</label>
+                <select id="color-scheme">
+                    <option value="viridis">Viridis</option>
+                    <option value="plasma">Plasma</option>
+                    <option value="magma">Magma</option>
+                    <option value="inferno">Inferno</option>
+                    <option value="turbo">Turbo</option>
+                    <option value="rdbu">Red-Blue</option>
+                </select>
+            </div>
+            
+            <div class="stats-panel" id="stats-panel">
+                <h2>Statistics</h2>
+                <div class="stat-row">
+                    <span class="stat-label">Total Batches:</span>
+                    <span class="stat-value" id="stat-batches">-</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Total Layers:</span>
+                    <span class="stat-value" id="stat-layers">-</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Avg Clip Ratio:</span>
+                    <span class="stat-value" id="stat-avg">-</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Max Clip Ratio:</span>
+                    <span class="stat-value" id="stat-max">-</span>
+                </div>
+            </div>
+            
+            <div id="help-text">
+                <strong>Controls:</strong><br>
+                • Left Click + Drag: Rotate<br>
+                • Right Click + Drag: Pan<br>
+                • Scroll: Zoom<br>
+                • Hover over bars: Show details
+            </div>
+        </div>
+        
+        <div id="main-content">
+            <div id="canvas-container"></div>
+            <div id="loading">Loading data...</div>
+            <div id="info-panel">
+                <h3 id="info-title">Details</h3>
+                <p>Batch: <span id="info-batch">-</span></p>
+                <p>Layer: <span id="info-layer">-</span></p>
+                <p>Clip Ratio: <span id="info-ratio">-</span></p>
+                <p>Clipped Samples: <span id="info-clipped">-</span></p>
+                <p>Total Samples: <span id="info-total">-</span></p>
+            </div>
+            <div id="legend">
+                <h4>Clip Ratio</h4>
+                <canvas id="legend-gradient"></canvas>
+                <div id="legend-labels">
+                    <span>0.0</span>
+                    <span>0.5</span>
+                    <span>1.0</span>
+                </div>
+            </div>
+            <div class="axis-label" id="x-label">Layers (X)</div>
+            <div class="axis-label" id="y-label">Batches (Y)</div>
+            <div class="axis-label" id="z-label">Clip Ratio (Z)</div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        let scene, camera, renderer, controls;
+        let currentData = null;
+        let barMeshes = [];
+        let surfaceMesh = null;
+        let raycaster, mouse;
+        let hoveredObject = null;
+        
+        const colorSchemes = {
+            viridis: [
+                { pos: 0.0, color: '#440154' },
+                { pos: 0.25, color: '#31688e' },
+                { pos: 0.5, color: '#21918c' },
+                { pos: 0.75, color: '#35b779' },
+                { pos: 1.0, color: '#fde725' }
+            ],
+            plasma: [
+                { pos: 0.0, color: '#0d0887' },
+                { pos: 0.25, color: '#7e03a8' },
+                { pos: 0.5, color: '#cc4778' },
+                { pos: 0.75, color: '#f89540' },
+                { pos: 1.0, color: '#f0f921' }
+            ],
+            magma: [
+                { pos: 0.0, color: '#000004' },
+                { pos: 0.25, color: '#3b0f70' },
+                { pos: 0.5, color: '#8c2981' },
+                { pos: 0.75, color: '#de4968' },
+                { pos: 1.0, color: '#fbfcbf' }
+            ],
+            inferno: [
+                { pos: 0.0, color: '#000004' },
+                { pos: 0.25, color: '#420a68' },
+                { pos: 0.5, color: '#932667' },
+                { pos: 0.75, color: '#dd513a' },
+                { pos: 1.0, color: '#fcffa4' }
+            ],
+            turbo: [
+                { pos: 0.0, color: '#30123b' },
+                { pos: 0.25, color: '#2093f4' },
+                { pos: 0.5, color: '#3ddc84' },
+                { pos: 0.75, color: '#f9f625' },
+                { pos: 1.0, color: '#7a0403' }
+            ],
+            rdbu: [
+                { pos: 0.0, color: '#67001f' },
+                { pos: 0.25, color: '#d6604d' },
+                { pos: 0.5, color: '#f7f7f7' },
+                { pos: 0.75, color: '#4393c3' },
+                { pos: 1.0, color: '#053061' }
+            ]
+        };
+        
+        let currentColorScheme = 'viridis';
+        let selectedLayers = [];
+        let batchStart = 0;
+        let batchEnd = 100;
+        let barWidth = 0.7;
+        let heightScale = 1.5;
+        
+        function init() {
+            const container = document.getElementById('canvas-container');
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a1a);
+            
+            camera = new THREE.PerspectiveCamera(
+                60,
+                container.clientWidth / container.clientHeight,
+                0.1,
+                1000
+            );
+            camera.position.set(15, 12, 15);
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+            
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 5;
+            controls.maxDistance = 100;
+            
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(10, 20, 10);
+            directionalLight.castShadow = true;
+            scene.add(directionalLight);
+            
+            const pointLight1 = new THREE.PointLight(0x00d4ff, 0.5, 50);
+            pointLight1.position.set(-10, 10, -10);
+            scene.add(pointLight1);
+            
+            const pointLight2 = new THREE.PointLight(0xff6b6b, 0.3, 50);
+            pointLight2.position.set(10, 5, 10);
+            scene.add(pointLight2);
+            
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+            
+            renderer.domElement.addEventListener('mousemove', onMouseMove, false);
+            
+            window.addEventListener('resize', onWindowResize, false);
+            
+            animate();
+            updateLegend();
+        }
+        
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        
+        function getColor(value, scheme) {
+            const colors = colorSchemes[scheme] || colorSchemes.viridis;
+            
+            if (value <= 0) return colors[0].color;
+            if (value >= 1) return colors[colors.length - 1].color;
+            
+            for (let i = 0; i < colors.length - 1; i++) {
+                if (value >= colors[i].pos && value <= colors[i + 1].pos) {
+                    const t = (value - colors[i].pos) / (colors[i + 1].pos - colors[i].pos);
+                    const c1 = hexToRgb(colors[i].color);
+                    const c2 = hexToRgb(colors[i + 1].color);
+                    const r = Math.round(c1.r + t * (c2.r - c1.r));
+                    const g = Math.round(c1.g + t * (c2.g - c1.g));
+                    const b = Math.round(c1.b + t * (c2.b - c1.b));
+                    return `rgb(${r},${g},${b})`;
+                }
+            }
+            return colors[colors.length - 1].color;
+        }
+        
+        function hexToRgb(hex) {
+            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? {
+                r: parseInt(result[1], 16),
+                g: parseInt(result[2], 16),
+                b: parseInt(result[3], 16)
+            } : { r: 0, g: 0, b: 0 };
+        }
+        
+        function updateLegend() {
+            const canvas = document.getElementById('legend-gradient');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 150;
+            canvas.height = 20;
+            
+            const gradient = ctx.createLinearGradient(0, 0, 150, 0);
+            const colors = colorSchemes[currentColorScheme];
+            colors.forEach(c => {
+                gradient.addColorStop(c.pos, c.color);
+            });
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 150, 20);
+        }
+        
+        function clearVisualization() {
+            barMeshes.forEach(mesh => {
+                scene.remove(mesh);
+                if (mesh.geometry) mesh.geometry.dispose();
+                if (mesh.material) mesh.material.dispose();
+            });
+            barMeshes = [];
+            
+            if (surfaceMesh) {
+                scene.remove(surfaceMesh);
+                if (surfaceMesh.geometry) surfaceMesh.geometry.dispose();
+                if (surfaceMesh.material) surfaceMesh.material.dispose();
+                surfaceMesh = null;
+            }
+            
+            const axes = scene.children.filter(child => 
+                child.userData && child.userData.isAxis
+            );
+            axes.forEach(axis => scene.remove(axis));
+            
+            const grid = scene.children.filter(child => 
+                child.userData && child.userData.isGrid
+            );
+            grid.forEach(g => scene.remove(g));
+        }
+        
+        function createAxisLabels(numLayers, numBatches) {
+            const gridHelper = new THREE.GridHelper(
+                Math.max(numLayers, numBatches) + 2,
+                Math.max(numLayers, numBatches) + 2,
+                0x444444,
+                0x222222
+            );
+            gridHelper.position.set(0, 0, 0);
+            gridHelper.userData = { isGrid: true };
+            scene.add(gridHelper);
+            
+            const layerLabels = currentData.layers;
+            for (let i = 0; i < numLayers; i++) {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = 256;
+                canvas.height = 64;
+                ctx.fillStyle = '#00d4ff';
+                ctx.font = 'bold 20px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(layerLabels[i] || `L${i}`, 128, 40);
+                
+                const texture = new THREE.CanvasTexture(canvas);
+                const material = new THREE.SpriteMaterial({ map: texture });
+                const sprite = new THREE.Sprite(material);
+                sprite.position.set(i - numLayers / 2 + 0.5, 0.2, -numBatches / 2 - 1);
+                sprite.scale.set(2, 0.5, 1);
+                sprite.userData = { isAxis: true };
+                scene.add(sprite);
+            }
+            
+            const labelStep = Math.max(1, Math.floor(numBatches / 10));
+            for (let i = 0; i < numBatches; i += labelStep) {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = 128;
+                canvas.height = 64;
+                ctx.fillStyle = '#00d4ff';
+                ctx.font = 'bold 16px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(`B${i + batchStart}`, 64, 40);
+                
+                const texture = new THREE.CanvasTexture(canvas);
+                const material = new THREE.SpriteMaterial({ map: texture });
+                const sprite = new THREE.Sprite(material);
+                sprite.position.set(-numLayers / 2 - 1, 0.2, i - numBatches / 2 + 0.5);
+                sprite.scale.set(1, 0.5, 1);
+                sprite.userData = { isAxis: true };
+                scene.add(sprite);
+            }
+        }
+        
+        function createBarVisualization() {
+            if (!currentData) return;
+            
+            clearVisualization();
+            
+            const { layers, batches, clip_ratios, raw_stats } = currentData;
+            const numLayers = selectedLayers.length;
+            const numBatches = Math.min(batchEnd - batchStart + 1, batches.length - batchStart);
+            
+            if (numLayers === 0 || numBatches <= 0) return;
+            
+            const layerIndexMap = {};
+            selectedLayers.forEach((layer, idx) => {
+                layerIndexMap[layer] = layers.indexOf(layer);
+            });
+            
+            createAxisLabels(numLayers, numBatches);
+            
+            const maxHeight = 5;
+            
+            for (let batchIdx = 0; batchIdx < numBatches; batchIdx++) {
+                const actualBatchIdx = batchStart + batchIdx;
+                
+                for (let layerIdx = 0; layerIdx < numLayers; layerIdx++) {
+                    const layerName = selectedLayers[layerIdx];
+                    const originalLayerIdx = layerIndexMap[layerName];
+                    
+                    if (actualBatchIdx >= clip_ratios.length || 
+                        originalLayerIdx >= clip_ratios[actualBatchIdx].length) {
+                        continue;
+                    }
+                    
+                    const clipRatio = clip_ratios[actualBatchIdx][originalLayerIdx];
+                    const rawStat = raw_stats.find(s => 
+                        s.batch_idx === batches[actualBatchIdx] && 
+                        s.layer_name === layerName
+                    );
+                    
+                    const x = layerIdx - numLayers / 2 + 0.5;
+                    const z = batchIdx - numBatches / 2 + 0.5;
+                    const height = clipRatio * maxHeight * heightScale;
+                    
+                    const geometry = new THREE.BoxGeometry(barWidth, height, barWidth);
+                    const color = getColor(clipRatio, currentColorScheme);
+                    const material = new THREE.MeshPhongMaterial({
+                        color: new THREE.Color(color),
+                        transparent: true,
+                        opacity: 0.9,
+                        shininess: 100,
+                        emissive: new THREE.Color(color).multiplyScalar(0.1)
+                    });
+                    
+                    const cube = new THREE.Mesh(geometry, material);
+                    cube.position.set(x, height / 2, z);
+                    cube.castShadow = true;
+                    cube.receiveShadow = true;
+                    
+                    cube.userData = {
+                        type: 'bar',
+                        batch: batches[actualBatchIdx],
+                        layer: layerName,
+                        clipRatio: clipRatio,
+                        rawStat: rawStat
+                    };
+                    
+                    const edges = new THREE.EdgesGeometry(geometry);
+                    const lineMaterial = new THREE.LineBasicMaterial({ 
+                        color: 0xffffff, 
+                        opacity: 0.3, 
+                        transparent: true 
+                    });
+                    const wireframe = new THREE.LineSegments(edges, lineMaterial);
+                    wireframe.position.copy(cube.position);
+                    scene.add(wireframe);
+                    
+                    scene.add(cube);
+                    barMeshes.push(cube);
+                }
+            }
+        }
+        
+        function createSurfaceVisualization() {
+            if (!currentData) return;
+            
+            clearVisualization();
+            
+            const { layers, batches, clip_ratios } = currentData;
+            const numLayers = selectedLayers.length;
+            const numBatches = Math.min(batchEnd - batchStart + 1, batches.length - batchStart);
+            
+            if (numLayers === 0 || numBatches <= 0) return;
+            
+            const layerIndexMap = {};
+            selectedLayers.forEach((layer, idx) => {
+                layerIndexMap[layer] = layers.indexOf(layer);
+            });
+            
+            createAxisLabels(numLayers, numBatches);
+            
+            const geometry = new THREE.PlaneGeometry(numLayers, numBatches, numLayers - 1, numBatches - 1);
+            geometry.rotateX(-Math.PI / 2);
+            
+            const positions = geometry.attributes.position.array;
+            const colors = [];
+            
+            for (let batchIdx = 0; batchIdx < numBatches; batchIdx++) {
+                for (let layerIdx = 0; layerIdx < numLayers; layerIdx++) {
+                    const posIdx = (batchIdx * numLayers + layerIdx) * 3;
+                    const actualBatchIdx = batchStart + batchIdx;
+                    const originalLayerIdx = layerIndexMap[selectedLayers[layerIdx]];
+                    
+                    let clipRatio = 0;
+                    if (actualBatchIdx < clip_ratios.length && 
+                        originalLayerIdx < clip_ratios[actualBatchIdx].length) {
+                        clipRatio = clip_ratios[actualBatchIdx][originalLayerIdx];
+                    }
+                    
+                    positions[posIdx + 1] = clipRatio * 5 * heightScale;
+                    
+                    const color = new THREE.Color(getColor(clipRatio, currentColorScheme));
+                    colors.push(color.r, color.g, color.b);
+                }
+            }
+            
+            geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            geometry.computeVertexNormals();
+            
+            const material = new THREE.MeshPhongMaterial({
+                vertexColors: true,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.8,
+                shininess: 50
+            });
+            
+            surfaceMesh = new THREE.Mesh(geometry, material);
+            surfaceMesh.position.set(0, 0, 0);
+            surfaceMesh.castShadow = true;
+            surfaceMesh.receiveShadow = true;
+            scene.add(surfaceMesh);
+            
+            const wireframeGeometry = new THREE.WireframeGeometry(geometry);
+            const wireframeMaterial = new THREE.LineBasicMaterial({ 
+                color: 0xffffff, 
+                opacity: 0.2, 
+                transparent: true 
+            });
+            const wireframe = new THREE.LineSegments(wireframeGeometry, wireframeMaterial);
+            wireframe.position.copy(surfaceMesh.position);
+            scene.add(wireframe);
+        }
+        
+        function updateVisualization() {
+            const vizType = document.getElementById('viz-type').value;
+            
+            if (vizType === 'bars' || vizType === 'heatmap') {
+                createBarVisualization();
+            } else if (vizType === 'surface') {
+                createSurfaceVisualization();
+            }
+        }
+        
+        function loadData(data) {
+            currentData = data;
+            selectedLayers = [...data.layers];
+            
+            document.getElementById('layer-checkboxes').innerHTML = '';
+            data.layers.forEach((layer, idx) => {
+                const item = document.createElement('label');
+                item.className = 'checkbox-item';
+                item.innerHTML = `
+                    <input type="checkbox" value="${layer}" checked data-layer-idx="${idx}">
+                    ${layer}
+                `;
+                item.querySelector('input').addEventListener('change', onLayerToggle);
+                document.getElementById('layer-checkboxes').appendChild(item);
+            });
+            
+            const maxBatch = data.batches.length - 1;
+            document.getElementById('batch-start').max = maxBatch;
+            document.getElementById('batch-end').max = maxBatch;
+            document.getElementById('batch-end').value = maxBatch;
+            document.getElementById('batch-end-val').textContent = maxBatch;
+            
+            document.getElementById('stat-batches').textContent = data.metadata.total_batches;
+            document.getElementById('stat-layers').textContent = data.metadata.total_layers;
+            document.getElementById('stat-avg').textContent = (data.metadata.avg_clip_ratio * 100).toFixed(2) + '%';
+            document.getElementById('stat-max').textContent = (data.metadata.max_clip_ratio * 100).toFixed(2) + '%';
+            
+            document.getElementById('loading').style.display = 'none';
+            
+            batchStart = 0;
+            batchEnd = maxBatch;
+            updateVisualization();
+        }
+        
+        function generateSampleData() {
+            const layers = [
+                '_module.conv1.weight',
+                '_module.conv1.bias',
+                '_module.conv2.weight',
+                '_module.conv2.bias',
+                '_module.fc1.weight',
+                '_module.fc1.bias',
+                '_module.fc2.weight',
+                '_module.fc2.bias'
+            ];
+            
+            const numBatches = 30;
+            const batches = Array.from({ length: numBatches }, (_, i) => i);
+            const epochs = [1, 2, 3];
+            
+            const clip_ratios = [];
+            const raw_stats = [];
+            
+            for (let b = 0; b < numBatches; b++) {
+                const batchRatios = [];
+                for (let l = 0; l < layers.length; l++) {
+                    let ratio;
+                    if (l < 4) {
+                        ratio = 0.1 + 0.5 * (1 - b / numBatches) + 0.2 * Math.sin(l + b * 0.3);
+                    } else {
+                        ratio = 0.3 + 0.6 * (b / numBatches) + 0.15 * Math.cos(l + b * 0.2);
+                    }
+                    ratio = Math.max(0, Math.min(1, ratio));
+                    batchRatios.push(ratio);
+                    
+                    raw_stats.push({
+                        batch_idx: b,
+                        epoch: Math.floor(b / 10) + 1,
+                        layer_name: layers[l],
+                        total_samples: 64,
+                        clipped_samples: Math.round(ratio * 64),
+                        clip_ratio: ratio,
+                        avg_clip_factor: 1 - ratio * 0.5,
+                        min_clip_factor: 1 - ratio * 0.8,
+                        max_clip_factor: 1.0
+                    });
+                }
+                clip_ratios.push(batchRatios);
+            }
+            
+            return {
+                layers,
+                batches,
+                epochs,
+                clip_ratios,
+                avg_clip_factors: clip_ratios.map(row => row.map(r => 1 - r * 0.5)),
+                raw_stats,
+                metadata: {
+                    total_batches: numBatches,
+                    total_layers: layers.length,
+                    total_epochs: 3,
+                    max_clip_ratio: 1.0,
+                    min_clip_ratio: 0.0,
+                    avg_clip_ratio: 0.4
+                }
+            };
+        }
+        
+        function onLayerToggle(e) {
+            const layer = e.target.value;
+            if (e.target.checked) {
+                if (!selectedLayers.includes(layer)) {
+                    selectedLayers.push(layer);
+                }
+            } else {
+                selectedLayers = selectedLayers.filter(l => l !== layer);
+            }
+            updateVisualization();
+        }
+        
+        function onMouseMove(event) {
+            const container = document.getElementById('canvas-container');
+            const rect = container.getBoundingClientRect();
+            
+            mouse.x = ((event.clientX - rect.left) / container.clientWidth) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / container.clientHeight) * 2 + 1;
+            
+            raycaster.setFromCamera(mouse, camera);
+            
+            const intersects = raycaster.intersectObjects(barMeshes);
+            
+            if (intersects.length > 0) {
+                const obj = intersects[0].object;
+                if (obj !== hoveredObject) {
+                    if (hoveredObject) {
+                        hoveredObject.material.emissive.multiplyScalar(0);
+                    }
+                    
+                    hoveredObject = obj;
+                    hoveredObject.material.emissive.multiplyScalar(3);
+                    
+                    const data = obj.userData;
+                    document.getElementById('info-panel').style.display = 'block';
+                    document.getElementById('info-title').textContent = data.layer;
+                    document.getElementById('info-batch').textContent = data.batch;
+                    document.getElementById('info-layer').textContent = data.layer;
+                    document.getElementById('info-ratio').textContent = (data.clipRatio * 100).toFixed(2) + '%';
+                    
+                    if (data.rawStat) {
+                        document.getElementById('info-clipped').textContent = data.rawStat.clipped_samples;
+                        document.getElementById('info-total').textContent = data.rawStat.total_samples;
+                    } else {
+                        document.getElementById('info-clipped').textContent = '-';
+                        document.getElementById('info-total').textContent = '-';
+                    }
+                }
+            } else {
+                if (hoveredObject) {
+                    hoveredObject.material.emissive.multiplyScalar(0);
+                    hoveredObject = null;
+                }
+                document.getElementById('info-panel').style.display = 'none';
+            }
+        }
+        
+        document.getElementById('data-file').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    try {
+                        const data = JSON.parse(event.target.result);
+                        loadData(data);
+                    } catch (err) {
+                        alert('Error parsing JSON file: ' + err.message);
+                    }
+                };
+                reader.readAsText(file);
+            }
+        });
+        
+        document.getElementById('load-sample').addEventListener('click', function() {
+            const sampleData = generateSampleData();
+            loadData(sampleData);
+        });
+        
+        document.getElementById('viz-type').addEventListener('change', updateVisualization);
+        
+        document.getElementById('select-all-layers').addEventListener('click', function() {
+            document.querySelectorAll('#layer-checkboxes input').forEach(cb => {
+                cb.checked = true;
+            });
+            if (currentData) {
+                selectedLayers = [...currentData.layers];
+                updateVisualization();
+            }
+        });
+        
+        document.getElementById('deselect-all-layers').addEventListener('click', function() {
+            document.querySelectorAll('#layer-checkboxes input').forEach(cb => {
+                cb.checked = false;
+            });
+            selectedLayers = [];
+            updateVisualization();
+        });
+        
+        document.getElementById('batch-start').addEventListener('input', function(e) {
+            let val = parseInt(e.target.value);
+            const endVal = parseInt(document.getElementById('batch-end').value);
+            if (val > endVal) val = endVal;
+            e.target.value = val;
+            batchStart = val;
+            document.getElementById('batch-start-val').textContent = val;
+            updateVisualization();
+        });
+        
+        document.getElementById('batch-end').addEventListener('input', function(e) {
+            let val = parseInt(e.target.value);
+            const startVal = parseInt(document.getElementById('batch-start').value);
+            if (val < startVal) val = startVal;
+            e.target.value = val;
+            batchEnd = val;
+            document.getElementById('batch-end-val').textContent = val;
+            updateVisualization();
+        });
+        
+        document.getElementById('bar-width').addEventListener('input', function(e) {
+            barWidth = parseFloat(e.target.value);
+            updateVisualization();
+        });
+        
+        document.getElementById('height-scale').addEventListener('input', function(e) {
+            heightScale = parseFloat(e.target.value);
+            updateVisualization();
+        });
+        
+        document.getElementById('color-scheme').addEventListener('change', function(e) {
+            currentColorScheme = e.target.value;
+            updateLegend();
+            updateVisualization();
+        });
+        
+        init();
+    </script>
+</body>
+</html>
