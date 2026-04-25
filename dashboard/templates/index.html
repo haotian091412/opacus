@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>隐私训练监控 Dashboard</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .header .status {
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 1rem;
+        }
+        
+        .status.idle {
+            background: rgba(255,255,255,0.3);
+            color: #fff;
+        }
+        
+        .status.running {
+            background: #22c55e;
+            color: #fff;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .main-grid {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            padding: 24px;
+        }
+        
+        .card h2 {
+            color: #1e293b;
+            font-size: 1.25rem;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f1f5f9;
+        }
+        
+        .control-panel .form-group {
+            margin-bottom: 16px;
+        }
+        
+        .control-panel label {
+            display: block;
+            color: #64748b;
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+        
+        .control-panel input[type="number"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        
+        .control-panel input[type="number"]:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .control-panel input[type="number"]:disabled {
+            background: #f1f5f9;
+            cursor: not-allowed;
+        }
+        
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 24px;
+        }
+        
+        .btn {
+            padding: 14px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+        
+        .btn-danger:hover:not(:disabled) {
+            background: #dc2626;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(239, 68, 68, 0.4);
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        
+        .view-toggle {
+            display: flex;
+            background: #f1f5f9;
+            border-radius: 8px;
+            padding: 4px;
+            margin-bottom: 20px;
+        }
+        
+        .view-toggle button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            background: transparent;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #64748b;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .view-toggle button.active {
+            background: white;
+            color: #667eea;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 350px;
+        }
+        
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .metric-card {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+        
+        .metric-card .label {
+            color: #64748b;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+        
+        .metric-card .value {
+            color: #1e293b;
+            font-size: 1.75rem;
+            font-weight: 700;
+        }
+        
+        .metric-card.warning {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            border: 2px solid #f59e0b;
+        }
+        
+        .metric-card.danger {
+            background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+            border: 2px solid #ef4444;
+            animation: pulse-danger 1s infinite;
+        }
+        
+        @keyframes pulse-danger {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+        }
+        
+        .warning-banner {
+            display: none;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .warning-banner.show {
+            display: block;
+        }
+        
+        .warning-banner.warning {
+            background: #fef3c7;
+            color: #92400e;
+            border: 1px solid #f59e0b;
+        }
+        
+        .warning-banner.danger {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #ef4444;
+        }
+        
+        .log-container {
+            background: #1e293b;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 20px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 0.8rem;
+        }
+        
+        .log-container .log-entry {
+            color: #94a3b8;
+            margin-bottom: 4px;
+        }
+        
+        .log-container .log-entry.info {
+            color: #60a5fa;
+        }
+        
+        .log-container .log-entry.success {
+            color: #4ade80;
+        }
+        
+        .log-container .log-entry.warning {
+            color: #fbbf24;
+        }
+        
+        .log-container .log-entry.error {
+            color: #f87171;
+        }
+        
+        @media (max-width: 1200px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .metrics-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔒 隐私训练监控 Dashboard</h1>
+            <span class="status idle" id="status-indicator">状态: 空闲</span>
+        </div>
+        
+        <div class="main-grid">
+            <div class="control-panel">
+                <div class="card">
+                    <h2>⚙️ 控制面板</h2>
+                    
+                    <div class="form-group">
+                        <label for="batch_size">Batch Size</label>
+                        <input type="number" id="batch_size" value="64" min="1">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="epochs">训练轮数 (Epochs)</label>
+                        <input type="number" id="epochs" value="10" min="1">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="lr">学习率 (Learning Rate)</label>
+                        <input type="number" id="lr" value="0.1" step="0.001" min="0">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="noise_multiplier">噪声乘数 (Noise Multiplier)</label>
+                        <input type="number" id="noise_multiplier" value="1.0" step="0.1" min="0">
+                        <small style="color: #64748b; font-size: 0.75rem;">越小=越多噪声=越好隐私=更慢收敛</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="max_grad_norm">梯度裁剪阈值 (Max Grad Norm)</label>
+                        <input type="number" id="max_grad_norm" value="1.0" step="0.1" min="0">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="delta">目标 Delta</label>
+                        <input type="number" id="delta" value="0.00001" step="0.00001" min="0" max="1">
+                    </div>
+                    
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="start-btn" onclick="startTraining()">
+                            ▶ 开始训练
+                        </button>
+                        <button class="btn btn-danger" id="stop-btn" onclick="stopTraining()" disabled>
+                            ⏹ 停止训练
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="card" style="margin-top: 20px;">
+                    <h2>📝 训练日志</h2>
+                    <div class="log-container" id="log-container"></div>
+                </div>
+            </div>
+            
+            <div class="dashboard">
+                <div class="card">
+                    <div class="view-toggle">
+                        <button class="active" id="btn-epoch" onclick="switchView('epoch')">
+                            📊 Epoch 级别
+                        </button>
+                        <button id="btn-step" onclick="switchView('step')">
+                            📈 Step 级别
+                        </button>
+                    </div>
+                    
+                    <div id="warning-banner" class="warning-banner">
+                        ⚠️ 隐私预算消耗过快！当前 Epsilon 值已超过阈值。
+                    </div>
+                    
+                    <div class="metrics-grid">
+                        <div class="metric-card" id="metric-epoch">
+                            <div class="label">当前 Epoch</div>
+                            <div class="value" id="current-epoch">0</div>
+                        </div>
+                        <div class="metric-card" id="metric-loss">
+                            <div class="label">平均 Loss</div>
+                            <div class="value" id="current-loss">-</div>
+                        </div>
+                        <div class="metric-card" id="metric-accuracy">
+                            <div class="label">测试准确率</div>
+                            <div class="value" id="current-accuracy">-</div>
+                        </div>
+                        <div class="metric-card" id="metric-epsilon">
+                            <div class="label">隐私预算 (Epsilon)</div>
+                            <div class="value" id="current-epsilon">0.00</div>
+                        </div>
+                    </div>
+                    
+                    <div class="charts-grid">
+                        <div class="card">
+                            <h3 style="margin-bottom: 15px; color: #64748b;">Loss 曲线</h3>
+                            <div class="chart-container">
+                                <canvas id="lossChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <h3 style="margin-bottom: 15px; color: #64748b;">隐私预算 (Epsilon) 曲线</h3>
+                            <div class="chart-container">
+                                <canvas id="epsilonChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let socket;
+        let currentView = 'epoch';
+        let stepMetrics = [];
+        let epochMetrics = [];
+        let isTraining = false;
+        
+        let lossChart, epsilonChart;
+        
+        const WARNING_THRESHOLD = 10.0;
+        const DANGER_THRESHOLD = 30.0;
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            connectSocket();
+            addLog('系统初始化完成', 'info');
+        });
+        
+        function initCharts() {
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    intersect: false,
+                    mode: 'index'
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                        padding: 12,
+                        titleFont: { size: 14 },
+                        bodyFont: { size: 13 }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        },
+                        ticks: {
+                            font: { size: 11 }
+                        }
+                    },
+                    y: {
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        },
+                        ticks: {
+                            font: { size: 11 }
+                        }
+                    }
+                }
+            };
+            
+            lossChart = new Chart(document.getElementById('lossChart'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Loss',
+                        data: [],
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 2,
+                        pointHoverRadius: 5
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    scales: {
+                        ...chartOptions.scales,
+                        y: {
+                            ...chartOptions.scales.y,
+                            title: {
+                                display: true,
+                                text: 'Loss',
+                                font: { size: 12, weight: 'bold' }
+                            }
+                        },
+                        x: {
+                            ...chartOptions.scales.x,
+                            title: {
+                                display: true,
+                                text: 'Epoch',
+                                font: { size: 12, weight: 'bold' }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            epsilonChart = new Chart(document.getElementById('epsilonChart'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Epsilon',
+                        data: [],
+                        borderColor: '#ef4444',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 2,
+                        pointHoverRadius: 5
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    scales: {
+                        ...chartOptions.scales,
+                        y: {
+                            ...chartOptions.scales.y,
+                            title: {
+                                display: true,
+                                text: 'Epsilon',
+                                font: { size: 12, weight: 'bold' }
+                            }
+                        },
+                        x: {
+                            ...chartOptions.scales.x,
+                            title: {
+                                display: true,
+                                text: 'Epoch',
+                                font: { size: 12, weight: 'bold' }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function connectSocket() {
+            socket = io('http://' + window.location.hostname + ':8080');
+            
+            socket.on('connect', () => {
+                addLog('已连接到后端服务器', 'success');
+            });
+            
+            socket.on('disconnect', () => {
+                addLog('与后端服务器断开连接', 'error');
+            });
+            
+            socket.on('connected', (data) => {
+                if (data.config) {
+                    updateConfigUI(data.config);
+                }
+                if (data.step_metrics) {
+                    stepMetrics = data.step_metrics;
+                }
+                if (data.epoch_metrics) {
+                    epochMetrics = data.epoch_metrics;
+                    updateCharts();
+                    updateMetricsDisplay();
+                }
+                if (data.is_running) {
+                    setTrainingStatus(true);
+                }
+            });
+            
+            socket.on('training_started', (data) => {
+                addLog('训练已开始', 'success');
+                addLog(`配置: batch_size=${data.config.batch_size}, epochs=${data.config.epochs}, lr=${data.config.lr}`, 'info');
+                addLog(`隐私参数: noise_multiplier=${data.config.noise_multiplier}, max_grad_norm=${data.config.max_grad_norm}`, 'info');
+                setTrainingStatus(true);
+                clearAllData();
+            });
+            
+            socket.on('training_complete', () => {
+                addLog('训练已完成', 'success');
+                setTrainingStatus(false);
+            });
+            
+            socket.on('training_stopping', () => {
+                addLog('正在停止训练...', 'warning');
+            });
+            
+            socket.on('metrics_update', (data) => {
+                if (data.type === 'step') {
+                    stepMetrics.push(data.data);
+                    if (currentView === 'step') {
+                        updateCharts();
+                        updateStepMetrics(data.data);
+                    }
+                } else if (data.type === 'epoch') {
+                    epochMetrics.push(data.data);
+                    addLog(`Epoch ${data.data.epoch} 完成: Loss=${data.data.avg_loss.toFixed(4)}, Accuracy=${data.data.accuracy.toFixed(2)}%, Epsilon=${data.data.epsilon.toFixed(2)}`, 'success');
+                    if (currentView === 'epoch') {
+                        updateCharts();
+                    }
+                    updateEpochMetrics(data.data);
+                    checkEpsilonWarning(data.data.epsilon);
+                }
+            });
+            
+            socket.on('error', (data) => {
+                addLog('错误: ' + data.message, 'error');
+            });
+        }
+        
+        function startTraining() {
+            const config = {
+                batch_size: parseInt(document.getElementById('batch_size').value),
+                epochs: parseInt(document.getElementById('epochs').value),
+                lr: parseFloat(document.getElementById('lr').value),
+                noise_multiplier: parseFloat(document.getElementById('noise_multiplier').value),
+                max_grad_norm: parseFloat(document.getElementById('max_grad_norm').value),
+                delta: parseFloat(document.getElementById('delta').value)
+            };
+            
+            socket.emit('start_training', config);
+        }
+        
+        function stopTraining() {
+            socket.emit('stop_training');
+        }
+        
+        function switchView(view) {
+            currentView = view;
+            
+            document.getElementById('btn-epoch').classList.toggle('active', view === 'epoch');
+            document.getElementById('btn-step').classList.toggle('active', view === 'step');
+            
+            lossChart.options.scales.x.title.text = view === 'epoch' ? 'Epoch' : 'Step';
+            epsilonChart.options.scales.x.title.text = view === 'epoch' ? 'Epoch' : 'Step';
+            
+            updateCharts();
+        }
+        
+        function updateCharts() {
+            const metrics = currentView === 'epoch' ? epochMetrics : stepMetrics;
+            
+            const labels = metrics.map((m, i) => currentView === 'epoch' ? m.epoch : i + 1);
+            const lossData = currentView === 'epoch' 
+                ? metrics.map(m => m.avg_loss)
+                : metrics.map(m => m.loss);
+            const epsilonData = metrics.map(m => m.epsilon);
+            
+            lossChart.data.labels = labels;
+            lossChart.data.datasets[0].data = lossData;
+            lossChart.update('none');
+            
+            epsilonChart.data.labels = labels;
+            epsilonChart.data.datasets[0].data = epsilonData;
+            epsilonChart.update('none');
+        }
+        
+        function updateStepMetrics(data) {
+            document.getElementById('current-epoch').textContent = data.epoch;
+            document.getElementById('current-loss').textContent = data.loss.toFixed(4);
+            document.getElementById('current-epsilon').textContent = data.epsilon.toFixed(2);
+            checkEpsilonWarning(data.epsilon);
+        }
+        
+        function updateEpochMetrics(data) {
+            document.getElementById('current-epoch').textContent = data.epoch;
+            document.getElementById('current-loss').textContent = data.avg_loss.toFixed(4);
+            document.getElementById('current-accuracy').textContent = data.accuracy.toFixed(2) + '%';
+            document.getElementById('current-epsilon').textContent = data.epsilon.toFixed(2);
+            
+            const epsilonCard = document.getElementById('metric-epsilon');
+            epsilonCard.classList.remove('warning', 'danger');
+            
+            if (data.warning_level === 'danger') {
+                epsilonCard.classList.add('danger');
+            } else if (data.warning_level === 'warning') {
+                epsilonCard.classList.add('warning');
+            }
+        }
+        
+        function updateMetricsDisplay() {
+            if (epochMetrics.length > 0) {
+                const lastEpoch = epochMetrics[epochMetrics.length - 1];
+                updateEpochMetrics(lastEpoch);
+            }
+        }
+        
+        function checkEpsilonWarning(epsilon) {
+            const banner = document.getElementById('warning-banner');
+            const epsilonCard = document.getElementById('metric-epsilon');
+            
+            banner.classList.remove('show', 'warning', 'danger');
+            epsilonCard.classList.remove('warning', 'danger');
+            
+            if (epsilon >= DANGER_THRESHOLD) {
+                banner.classList.add('show', 'danger');
+                banner.innerHTML = '🚨 <strong>危险警告</strong>: 隐私预算消耗过快！Epsilon = ' + epsilon.toFixed(2) + ' 已超过危险阈值 (' + DANGER_THRESHOLD + ')';
+                epsilonCard.classList.add('danger');
+            } else if (epsilon >= WARNING_THRESHOLD) {
+                banner.classList.add('show', 'warning');
+                banner.innerHTML = '⚠️ <strong>警告</strong>: 隐私预算消耗较快！Epsilon = ' + epsilon.toFixed(2) + ' 已超过警告阈值 (' + WARNING_THRESHOLD + ')';
+                epsilonCard.classList.add('warning');
+            }
+        }
+        
+        function setTrainingStatus(running) {
+            isTraining = running;
+            
+            const statusIndicator = document.getElementById('status-indicator');
+            const startBtn = document.getElementById('start-btn');
+            const stopBtn = document.getElementById('stop-btn');
+            
+            if (running) {
+                statusIndicator.textContent = '状态: 训练中';
+                statusIndicator.classList.remove('idle');
+                statusIndicator.classList.add('running');
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                
+                document.querySelectorAll('.control-panel input').forEach(input => {
+                    input.disabled = true;
+                });
+            } else {
+                statusIndicator.textContent = '状态: 空闲';
+                statusIndicator.classList.remove('running');
+                statusIndicator.classList.add('idle');
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                
+                document.querySelectorAll('.control-panel input').forEach(input => {
+                    input.disabled = false;
+                });
+            }
+        }
+        
+        function updateConfigUI(config) {
+            document.getElementById('batch_size').value = config.batch_size;
+            document.getElementById('epochs').value = config.epochs;
+            document.getElementById('lr').value = config.lr;
+            document.getElementById('noise_multiplier').value = config.noise_multiplier;
+            document.getElementById('max_grad_norm').value = config.max_grad_norm;
+            document.getElementById('delta').value = config.delta;
+        }
+        
+        function clearAllData() {
+            stepMetrics = [];
+            epochMetrics = [];
+            updateCharts();
+            
+            document.getElementById('current-epoch').textContent = '0';
+            document.getElementById('current-loss').textContent = '-';
+            document.getElementById('current-accuracy').textContent = '-';
+            document.getElementById('current-epsilon').textContent = '0.00';
+            
+            document.getElementById('warning-banner').classList.remove('show', 'warning', 'danger');
+            document.getElementById('metric-epsilon').classList.remove('warning', 'danger');
+        }
+        
+        function addLog(message, type = 'info') {
+            const logContainer = document.getElementById('log-container');
+            const timestamp = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${timestamp}] ${message}`;
+            logContainer.appendChild(entry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+    </script>
+</body>
+</html>
