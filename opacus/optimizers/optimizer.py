@@ -19,6 +19,7 @@ from collections import defaultdict
 from typing import Callable, List, Optional, Union
 
 import torch
+from opacus.optimizers.clip_tracker import get_clip_tracker
 from opacus.optimizers.utils import params
 from torch import nn
 from torch.distributed.tensor import DTensor
@@ -453,6 +454,11 @@ class DPOptimizer(Optimizer):
             per_sample_clip_factor = (
                 self.max_grad_norm / (per_sample_norms + 1e-6)
             ).clamp(max=1.0)
+
+        clip_tracker = get_clip_tracker()
+        if clip_tracker.enabled:
+            per_layer_clip_factors = [per_sample_clip_factor for _ in self.params]
+            clip_tracker.track_from_clip_factors(per_layer_clip_factors)
 
         for p in self.params:
             _check_processed_flag(p.grad_sample)

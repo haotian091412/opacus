@@ -18,6 +18,7 @@ import logging
 from typing import Callable, Optional
 
 import torch
+from opacus.optimizers.clip_tracker import get_clip_tracker
 from torch.optim import Optimizer
 
 from .optimizer import (
@@ -108,6 +109,11 @@ class AdaClipDPOptimizer(DPOptimizer):
         self.unclipped_num += (
             len(per_sample_clip_factor) - (per_sample_clip_factor < 1).sum()
         )
+
+        clip_tracker = get_clip_tracker()
+        if clip_tracker.enabled:
+            per_layer_clip_factors = [per_sample_clip_factor for _ in self.params]
+            clip_tracker.track_from_clip_factors(per_layer_clip_factors)
 
         for p in self.params:
             _check_processed_flag(p.grad_sample)

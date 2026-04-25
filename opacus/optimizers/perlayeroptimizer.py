@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import List, Optional
 
 import torch
+from opacus.optimizers.clip_tracker import get_clip_tracker
 from opacus.optimizers.utils import params
 from torch.optim import Optimizer
 
@@ -56,6 +57,8 @@ class DPPerLayerOptimizer(DPOptimizer):
         )
 
     def clip_and_accumulate(self):
+        per_layer_clip_factors = []
+
         for p, max_grad_norm in zip(self.params, self.max_grad_norms):
             _check_processed_flag(p.grad_sample)
 
@@ -66,6 +69,9 @@ class DPPerLayerOptimizer(DPOptimizer):
             per_sample_clip_factor = (max_grad_norm / (per_sample_norms + 1e-6)).clamp(
                 max=1.0
             )
+            
+            per_layer_clip_factors.append(per_sample_clip_factor)
+            
             grad = torch.einsum("i,i...", per_sample_clip_factor, grad_sample)
 
             if p.summed_grad is not None:
@@ -74,3 +80,7 @@ class DPPerLayerOptimizer(DPOptimizer):
                 p.summed_grad = grad
 
             _mark_as_processed(p.grad_sample)
+
+        clip_tracker = get_clip_tracker()
+        if clip_tracker.enabled:
+            clip_tracker.track_from_clip_factors(per_layer_clip_factors)

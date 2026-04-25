@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gradient Clipping Visualization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: #e0e0e0;
+            overflow-x: hidden;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        header {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        h1 {
+            font-size: 28px;
+            font-weight: 600;
+            background: linear-gradient(90deg, #e94560, #ff6b6b, #feca57);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-size: 14px;
+            color: #a0a0a0;
+            margin-top: 5px;
+        }
+
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .control-panel {
+            width: 320px;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 20px;
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            overflow-y: auto;
+            backdrop-filter: blur(10px);
+        }
+
+        .visualization-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+        }
+
+        .control-section {
+            margin-bottom: 25px;
+        }
+
+        .control-section h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #feca57;
+            border-bottom: 1px solid rgba(254, 202, 87, 0.3);
+            padding-bottom: 8px;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 13px;
+            color: #c0c0c0;
+            margin-bottom: 6px;
+        }
+
+        .control-group input[type="file"],
+        .control-group select,
+        .control-group input[type="range"] {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            color: #e0e0e0;
+            font-size: 13px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .control-group input[type="file"] {
+            padding: 6px;
+        }
+
+        .control-group select:hover,
+        .control-group input[type="range"]:hover {
+            border-color: rgba(254, 202, 87, 0.5);
+        }
+
+        .control-group select:focus,
+        .control-group input[type="range"]:focus {
+            border-color: #feca57;
+            box-shadow: 0 0 0 3px rgba(254, 202, 87, 0.1);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 6px;
+            background: linear-gradient(135deg, #e94560, #ff6b6b);
+            color: white;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(233, 69, 96, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.secondary {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        button.secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .layer-filter {
+            max-height: 200px;
+            overflow-y: auto;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .layer-checkbox {
+            display: flex;
+            align-items: center;
+            padding: 6px 0;
+            cursor: pointer;
+        }
+
+        .layer-checkbox input {
+            margin-right: 10px;
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+
+        .layer-checkbox label {
+            margin: 0;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .stats-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stats-card h4 {
+            font-size: 12px;
+            color: #a0a0a0;
+            margin-bottom: 8px;
+        }
+
+        .stats-value {
+            font-size: 24px;
+            font-weight: 600;
+            color: #feca57;
+        }
+
+        .stats-row {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+        }
+
+        .stats-item {
+            text-align: center;
+            flex: 1;
+        }
+
+        .stats-item .label {
+            font-size: 10px;
+            color: #808080;
+            margin-bottom: 4px;
+        }
+
+        .stats-item .value {
+            font-size: 14px;
+            font-weight: 600;
+            color: #e0e0e0;
+        }
+
+        .color-legend {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .color-gradient {
+            width: 100%;
+            height: 20px;
+            border-radius: 4px;
+            background: linear-gradient(90deg, #4ecdc4, #feca57, #e94560);
+        }
+
+        .legend-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #a0a0a0;
+            margin-top: 5px;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            color: #e0e0e0;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            pointer-events: none;
+            z-index: 1000;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            max-width: 250px;
+            display: none;
+        }
+
+        .tooltip h4 {
+            margin-bottom: 8px;
+            color: #feca57;
+            font-size: 14px;
+        }
+
+        .tooltip p {
+            margin: 4px 0;
+            color: #c0c0c0;
+        }
+
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(254, 202, 87, 0.3);
+            border-top-color: #feca57;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .instructions {
+            background: rgba(254, 202, 87, 0.1);
+            border: 1px solid rgba(254, 202, 87, 0.3);
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 12px;
+            color: #d0d0d0;
+            line-height: 1.6;
+        }
+
+        .instructions strong {
+            color: #feca57;
+        }
+
+        .range-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .range-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #a0a0a0;
+        }
+
+        .no-data-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: #a0a0a0;
+            padding: 40px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .no-data-message h3 {
+            color: #feca57;
+            margin-bottom: 15px;
+            font-size: 20px;
+        }
+
+        .no-data-message p {
+            font-size: 14px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Gradient Clipping Visualization</h1>
+            <p class="subtitle">3D Analysis of Gradient Clipping Intensity Across Layers and Batches</p>
+        </header>
+
+        <div class="main-content">
+            <div class="control-panel">
+                <div class="control-section">
+                    <h3>Data Source</h3>
+                    <div class="control-group">
+                        <label for="dataFile">Load Data File</label>
+                        <input type="file" id="dataFile" accept=".json">
+                    </div>
+                    <div class="button-group">
+                        <button id="loadSampleBtn">Load Sample Data</button>
+                        <button id="resetBtn" class="secondary">Reset</button>
+                    </div>
+                </div>
+
+                <div class="control-section">
+                    <h3>Visualization Settings</h3>
+                    <div class="control-group">
+                        <label for="chartType">Chart Type</label>
+                        <select id="chartType">
+                            <option value="bars">3D Bars</option>
+                            <option value="surface">Surface Plot</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label for="barWidth">Bar Width</label>
+                        <div class="range-container">
+                            <input type="range" id="barWidth" min="0.1" max="0.9" step="0.1" value="0.7">
+                            <div class="range-labels">
+                                <span>Thin</span>
+                                <span>Thick</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <label for="heightScale">Height Scale</label>
+                        <div class="range-container">
+                            <input type="range" id="heightScale" min="0.5" max="3" step="0.1" value="1">
+                            <div class="range-labels">
+                                <span>Short</span>
+                                <span>Tall</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="control-section">
+                    <h3>Layer Filter</h3>
+                    <div id="layerFilter" class="layer-filter">
+                        <p style="color: #808080; font-size: 12px;">Load data to see layers</p>
+                    </div>
+                    <div class="button-group" style="margin-top: 10px;">
+                        <button id="selectAllLayers" class="secondary">Select All</button>
+                        <button id="deselectAllLayers" class="secondary">Deselect All</button>
+                    </div>
+                </div>
+
+                <div class="control-section">
+                    <h3>Batch Range</h3>
+                    <div class="control-group">
+                        <label for="batchStart">Start Batch</label>
+                        <input type="range" id="batchStart" min="0" max="100" value="0">
+                    </div>
+                    <div class="control-group">
+                        <label for="batchEnd">End Batch</label>
+                        <input type="range" id="batchEnd" min="0" max="100" value="100">
+                    </div>
+                    <div class="range-labels">
+                        <span id="startLabel">0</span>
+                        <span id="endLabel">100</span>
+                    </div>
+                </div>
+
+                <div class="control-section">
+                    <h3>Statistics</h3>
+                    <div class="stats-card">
+                        <h4>Overall Mean Clip Ratio</h4>
+                        <div class="stats-value" id="overallMean">--</div>
+                        <div class="stats-row">
+                            <div class="stats-item">
+                                <div class="label">Min</div>
+                                <div class="value" id="overallMin">--</div>
+                            </div>
+                            <div class="stats-item">
+                                <div class="label">Max</div>
+                                <div class="value" id="overallMax">--</div>
+                            </div>
+                            <div class="stats-item">
+                                <div class="label">Batches</div>
+                                <div class="value" id="batchCount">--</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="control-section">
+                    <h3>Color Legend</h3>
+                    <div class="color-legend">
+                        <div style="flex: 1;">
+                            <div class="color-gradient"></div>
+                            <div class="legend-labels">
+                                <span>0% Clipped</span>
+                                <span>100% Clipped</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="control-section">
+                    <div class="instructions">
+                        <strong>Navigation:</strong><br>
+                        • <strong>Left Click + Drag:</strong> Rotate view<br>
+                        • <strong>Right Click + Drag:</strong> Pan view<br>
+                        • <strong>Scroll:</strong> Zoom in/out<br>
+                        • <strong>Hover:</strong> Show details
+                    </div>
+                </div>
+            </div>
+
+            <div class="visualization-container">
+                <div id="canvas-container"></div>
+                <div class="tooltip" id="tooltip"></div>
+                <div class="loading-overlay" id="loadingOverlay">
+                    <div class="loading-spinner"></div>
+                </div>
+                <div class="no-data-message" id="noDataMessage">
+                    <h3>No Data Loaded</h3>
+                    <p>Please load a data file or click "Load Sample Data"<br>
+                    to see the gradient clipping visualization.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        let scene, camera, renderer, controls;
+        let clipData = null;
+        let barGroup = null;
+        let surfaceGroup = null;
+        let visibleLayers = new Set();
+        let batchStart = 0;
+        let batchEnd = 100;
+        let heightScale = 1;
+        let barWidth = 0.7;
+        let chartType = 'bars';
+        let raycaster = new THREE.Raycaster();
+        let mouse = new THREE.Vector2();
+        let hoveredObject = null;
+
+        function init() {
+            const container = document.getElementById('canvas-container');
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a1a2e);
+
+            camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(15, 12, 15);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.screenSpacePanning = false;
+            controls.minDistance = 5;
+            controls.maxDistance = 100;
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(10, 20, 10);
+            directionalLight.castShadow = true;
+            scene.add(directionalLight);
+
+            const pointLight = new THREE.PointLight(0xfeca57, 0.5);
+            pointLight.position.set(-10, 10, -10);
+            scene.add(pointLight);
+
+            const gridHelper = new THREE.GridHelper(50, 50, 0x444444, 0x222222);
+            scene.add(gridHelper);
+
+            barGroup = new THREE.Group();
+            scene.add(barGroup);
+
+            surfaceGroup = new THREE.Group();
+            scene.add(surfaceGroup);
+
+            window.addEventListener('resize', onWindowResize);
+            renderer.domElement.addEventListener('mousemove', onMouseMove);
+            renderer.domElement.addEventListener('mouseleave', onMouseLeave);
+
+            animate();
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function getColor(ratio) {
+            if (ratio < 0.5) {
+                const t = ratio * 2;
+                const r = Math.floor(78 + t * (254 - 78));
+                const g = Math.floor(205 + t * (202 - 205));
+                const b = Math.floor(196 + t * (87 - 196));
+                return new THREE.Color(r / 255, g / 255, b / 255);
+            } else {
+                const t = (ratio - 0.5) * 2;
+                const r = Math.floor(254 + t * (233 - 254));
+                const g = Math.floor(202 + t * (69 - 202));
+                const b = Math.floor(87 + t * (96 - 87));
+                return new THREE.Color(r / 255, g / 255, b / 255);
+            }
+        }
+
+        function generateSampleData() {
+            const layerCount = 8;
+            const batchCount = 30;
+            
+            const layerNames = [];
+            for (let i = 0; i < layerCount; i++) {
+                if (i < 2) {
+                    layerNames.push(`conv${i + 1}`);
+                } else if (i < layerCount - 2) {
+                    layerNames.push(`fc${i - 1}`);
+                } else {
+                    layerNames.push(`output`);
+                }
+            }
+
+            const clipRatios = [];
+            for (let batch = 0; batch < batchCount; batch++) {
+                const batchRatios = [];
+                for (let layer = 0; layer < layerCount; layer++) {
+                    let baseRatio = 0.1 + layer * 0.05;
+                    let trend = batch / batchCount;
+                    let noise = (Math.random() - 0.5) * 0.15;
+                    let ratio = Math.max(0, Math.min(1, baseRatio + trend * 0.3 + noise));
+                    batchRatios.push(ratio);
+                }
+                clipRatios.push(batchRatios);
+            }
+
+            return {
+                summary: {
+                    enabled: true,
+                    batch_count: batchCount,
+                    layer_count: layerCount,
+                    overall: {
+                        min: 0.05,
+                        max: 0.9,
+                        mean: 0.35,
+                        total_samples_tracked: 10000,
+                        total_clipped_samples: 3500
+                    },
+                    per_layer: {},
+                    per_batch: {}
+                },
+                "3d_data": {
+                    x: layerNames,
+                    y: Array.from({length: batchCount}, (_, i) => i),
+                    z: clipRatios,
+                    layer_names: layerNames,
+                    batch_count: batchCount,
+                    layer_count: layerCount
+                }
+            };
+        }
+
+        function loadData(data) {
+            clipData = data;
+            const data3d = clipData["3d_data"];
+            
+            visibleLayers.clear();
+            data3d.layer_names.forEach((_, i) => visibleLayers.add(i));
+            
+            batchStart = 0;
+            batchEnd = data3d.batch_count - 1;
+            
+            updateLayerFilter();
+            updateBatchRangeControls();
+            updateStatistics();
+            updateVisualization();
+            
+            document.getElementById('noDataMessage').style.display = 'none';
+        }
+
+        function updateLayerFilter() {
+            const container = document.getElementById('layerFilter');
+            const data3d = clipData["3d_data"];
+            
+            container.innerHTML = '';
+            data3d.layer_names.forEach((name, index) => {
+                const div = document.createElement('div');
+                div.className = 'layer-checkbox';
+                
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.id = `layer-${index}`;
+                checkbox.checked = visibleLayers.has(index);
+                checkbox.addEventListener('change', (e) => {
+                    if (e.target.checked) {
+                        visibleLayers.add(index);
+                    } else {
+                        visibleLayers.delete(index);
+                    }
+                    updateVisualization();
+                });
+                
+                const label = document.createElement('label');
+                label.htmlFor = `layer-${index}`;
+                label.textContent = name;
+                
+                div.appendChild(checkbox);
+                div.appendChild(label);
+                container.appendChild(div);
+            });
+        }
+
+        function updateBatchRangeControls() {
+            const data3d = clipData["3d_data"];
+            const startSlider = document.getElementById('batchStart');
+            const endSlider = document.getElementById('batchEnd');
+            
+            startSlider.max = data3d.batch_count - 1;
+            endSlider.max = data3d.batch_count - 1;
+            startSlider.value = 0;
+            endSlider.value = data3d.batch_count - 1;
+            
+            document.getElementById('startLabel').textContent = '0';
+            document.getElementById('endLabel').textContent = data3d.batch_count - 1;
+        }
+
+        function updateStatistics() {
+            const summary = clipData.summary;
+            
+            document.getElementById('overallMean').textContent = (summary.overall.mean * 100).toFixed(1) + '%';
+            document.getElementById('overallMin').textContent = (summary.overall.min * 100).toFixed(1) + '%';
+            document.getElementById('overallMax').textContent = (summary.overall.max * 100).toFixed(1) + '%';
+            document.getElementById('batchCount').textContent = summary.batch_count;
+        }
+
+        function clearVisualization() {
+            while (barGroup.children.length > 0) {
+                const child = barGroup.children[0];
+                if (child.geometry) child.geometry.dispose();
+                if (child.material) {
+                    if (Array.isArray(child.material)) {
+                        child.material.forEach(m => m.dispose());
+                    } else {
+                        child.material.dispose();
+                    }
+                }
+                barGroup.remove(child);
+            }
+
+            while (surfaceGroup.children.length > 0) {
+                const child = surfaceGroup.children[0];
+                if (child.geometry) child.geometry.dispose();
+                if (child.material) {
+                    if (Array.isArray(child.material)) {
+                        child.material.forEach(m => m.dispose());
+                    } else {
+                        child.material.dispose();
+                    }
+                }
+                surfaceGroup.remove(child);
+            }
+
+            barGroup.visible = false;
+            surfaceGroup.visible = false;
+        }
+
+        function updateVisualization() {
+            if (!clipData) return;
+            
+            clearVisualization();
+            
+            const data3d = clipData["3d_data"];
+            const clipRatios = data3d.z;
+            
+            const startBatch = parseInt(document.getElementById('batchStart').value);
+            const endBatch = parseInt(document.getElementById('batchEnd').value);
+            const actualStart = Math.min(startBatch, endBatch);
+            const actualEnd = Math.max(startBatch, endBatch);
+            
+            const visibleLayerArray = Array.from(visibleLayers).sort((a, b) => a - b);
+            
+            if (visibleLayerArray.length === 0 || actualEnd < actualStart) {
+                return;
+            }
+
+            if (chartType === 'bars') {
+                createBarChart(clipRatios, visibleLayerArray, actualStart, actualEnd, data3d.layer_names);
+            } else {
+                createSurfaceChart(clipRatios, visibleLayerArray, actualStart, actualEnd, data3d.layer_names);
+            }
+        }
+
+        function createBarChart(clipRatios, visibleLayerArray, startBatch, endBatch, layerNames) {
+            barGroup.visible = true;
+            
+            const layerCount = visibleLayerArray.length;
+            const batchCount = endBatch - startBatch + 1;
+            
+            const spacing = 1.2;
+            const barSize = barWidth * 0.8;
+            
+            const axesGroup = new THREE.Group();
+            barGroup.add(axesGroup);
+
+            const axisMaterial = new THREE.LineBasicMaterial({ color: 0x888888 });
+            
+            const xAxisGeometry = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(-0.5, 0, -0.5),
+                new THREE.Vector3((layerCount - 1) * spacing + 0.5, 0, -0.5)
+            ]);
+            const xAxis = new THREE.Line(xAxisGeometry, axisMaterial);
+            axesGroup.add(xAxis);
+
+            const zAxisGeometry = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(-0.5, 0, -0.5),
+                new THREE.Vector3(-0.5, 0, (batchCount - 1) * spacing + 0.5)
+            ]);
+            const zAxis = new THREE.Line(zAxisGeometry, axisMaterial);
+            axesGroup.add(zAxis);
+
+            const yAxisGeometry = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(-0.5, 0, -0.5),
+                new THREE.Vector3(-0.5, heightScale * 1.2, -0.5)
+            ]);
+            const yAxis = new THREE.Line(yAxisGeometry, axisMaterial);
+            axesGroup.add(yAxis);
+
+            for (let layerIdx = 0; layerIdx < layerCount; layerIdx++) {
+                const originalLayerIndex = visibleLayerArray[layerIdx];
+                
+                for (let batch = 0; batch < batchCount; batch++) {
+                    const actualBatch = startBatch + batch;
+                    const ratio = clipRatios[actualBatch][originalLayerIndex];
+                    const height = ratio * heightScale;
+                    
+                    const geometry = new THREE.BoxGeometry(barSize, height, barSize);
+                    const color = getColor(ratio);
+                    const material = new THREE.MeshPhongMaterial({
+                        color: color,
+                        transparent: true,
+                        opacity: 0.9,
+                        shininess: 30
+                    });
+                    
+                    const bar = new THREE.Mesh(geometry, material);
+                    bar.position.set(
+                        layerIdx * spacing,
+                        height / 2,
+                        batch * spacing
+                    );
+                    bar.castShadow = true;
+                    bar.receiveShadow = true;
+                    
+                    bar.userData = {
+                        layerIndex: originalLayerIndex,
+                        layerName: layerNames[originalLayerIndex],
+                        batchIndex: actualBatch,
+                        clipRatio: ratio
+                    };
+                    
+                    barGroup.add(bar);
+                }
+            }
+
+            const centerX = (layerCount - 1) * spacing / 2;
+            const centerZ = (batchCount - 1) * spacing / 2;
+            barGroup.position.set(-centerX, 0, -centerZ);
+        }
+
+        function createSurfaceChart(clipRatios, visibleLayerArray, startBatch, endBatch, layerNames) {
+            surfaceGroup.visible = true;
+            
+            const layerCount = visibleLayerArray.length;
+            const batchCount = endBatch - startBatch + 1;
+            
+            const spacing = 1.0;
+            
+            const geometry = new THREE.PlaneGeometry(
+                (layerCount - 1) * spacing,
+                (batchCount - 1) * spacing,
+                layerCount - 1,
+                batchCount - 1
+            );
+
+            const positions = geometry.attributes.position.array;
+            const colors = [];
+            
+            for (let i = 0; i < positions.length; i += 3) {
+                const x = positions[i];
+                const z = positions[i + 1];
+                
+                const layerIdx = Math.round((x + (layerCount - 1) * spacing / 2) / spacing);
+                const batchIdx = Math.round((z + (batchCount - 1) * spacing / 2) / spacing);
+                
+                const clampedLayerIdx = Math.max(0, Math.min(layerCount - 1, layerIdx));
+                const clampedBatchIdx = Math.max(0, Math.min(batchCount - 1, batchIdx));
+                
+                const originalLayerIndex = visibleLayerArray[clampedLayerIdx];
+                const actualBatch = startBatch + clampedBatchIdx;
+                
+                const ratio = clipRatios[actualBatch][originalLayerIndex];
+                positions[i + 2] = ratio * heightScale;
+                
+                const color = getColor(ratio);
+                colors.push(color.r, color.g, color.b);
+            }
+            
+            geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            geometry.computeVertexNormals();
+
+            const material = new THREE.MeshPhongMaterial({
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.85,
+                shininess: 50,
+                side: THREE.DoubleSide
+            });
+
+            const surface = new THREE.Mesh(geometry, material);
+            surface.rotation.x = -Math.PI / 2;
+            surface.castShadow = true;
+            surface.receiveShadow = true;
+            
+            surfaceGroup.add(surface);
+
+            const wireframeGeometry = new THREE.WireframeGeometry(geometry);
+            const wireframeMaterial = new THREE.LineBasicMaterial({
+                color: 0x444444,
+                transparent: true,
+                opacity: 0.3
+            });
+            const wireframe = new THREE.LineSegments(wireframeGeometry, wireframeMaterial);
+            wireframe.rotation.x = -Math.PI / 2;
+            surfaceGroup.add(wireframe);
+        }
+
+        function onMouseMove(event) {
+            const container = document.getElementById('canvas-container');
+            const rect = container.getBoundingClientRect();
+            
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+
+            const intersects = raycaster.intersectObjects(barGroup.children, true);
+
+            const tooltip = document.getElementById('tooltip');
+            
+            if (intersects.length > 0) {
+                const object = intersects[0].object;
+                
+                if (object.userData && object.userData.layerName !== undefined) {
+                    if (hoveredObject !== object) {
+                        hoveredObject = object;
+                        
+                        tooltip.style.display = 'block';
+                        tooltip.innerHTML = `
+                            <h4>${object.userData.layerName}</h4>
+                            <p><strong>Batch:</strong> ${object.userData.batchIndex}</p>
+                            <p><strong>Clip Ratio:</strong> ${(object.userData.clipRatio * 100).toFixed(2)}%</p>
+                            <p><strong>Clipped Samples:</strong> ${Math.round(object.userData.clipRatio * 64)}/${64}</p>
+                        `;
+                    }
+                    
+                    tooltip.style.left = (event.clientX + 15) + 'px';
+                    tooltip.style.top = (event.clientY + 15) + 'px';
+                } else {
+                    tooltip.style.display = 'none';
+                    hoveredObject = null;
+                }
+            } else {
+                tooltip.style.display = 'none';
+                hoveredObject = null;
+            }
+        }
+
+        function onMouseLeave() {
+            document.getElementById('tooltip').style.display = 'none';
+            hoveredObject = null;
+        }
+
+        document.getElementById('loadSampleBtn').addEventListener('click', () => {
+            const sampleData = generateSampleData();
+            loadData(sampleData);
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            clipData = null;
+            clearVisualization();
+            document.getElementById('layerFilter').innerHTML = '<p style="color: #808080; font-size: 12px;">Load data to see layers</p>';
+            document.getElementById('noDataMessage').style.display = 'block';
+            
+            document.getElementById('overallMean').textContent = '--';
+            document.getElementById('overallMin').textContent = '--';
+            document.getElementById('overallMax').textContent = '--';
+            document.getElementById('batchCount').textContent = '--';
+        });
+
+        document.getElementById('dataFile').addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                document.getElementById('loadingOverlay').style.display = 'flex';
+                
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        loadData(data);
+                    } catch (error) {
+                        alert('Error loading file: ' + error.message);
+                    }
+                    document.getElementById('loadingOverlay').style.display = 'none';
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        document.getElementById('chartType').addEventListener('change', (e) => {
+            chartType = e.target.value;
+            updateVisualization();
+        });
+
+        document.getElementById('barWidth').addEventListener('input', (e) => {
+            barWidth = parseFloat(e.target.value);
+            if (chartType === 'bars') {
+                updateVisualization();
+            }
+        });
+
+        document.getElementById('heightScale').addEventListener('input', (e) => {
+            heightScale = parseFloat(e.target.value);
+            updateVisualization();
+        });
+
+        document.getElementById('batchStart').addEventListener('input', (e) => {
+            document.getElementById('startLabel').textContent = e.target.value;
+            updateVisualization();
+        });
+
+        document.getElementById('batchEnd').addEventListener('input', (e) => {
+            document.getElementById('endLabel').textContent = e.target.value;
+            updateVisualization();
+        });
+
+        document.getElementById('selectAllLayers').addEventListener('click', () => {
+            if (!clipData) return;
+            const data3d = clipData["3d_data"];
+            visibleLayers.clear();
+            data3d.layer_names.forEach((_, i) => visibleLayers.add(i));
+            updateLayerFilter();
+            updateVisualization();
+        });
+
+        document.getElementById('deselectAllLayers').addEventListener('click', () => {
+            visibleLayers.clear();
+            updateLayerFilter();
+            updateVisualization();
+        });
+
+        init();
+    </script>
+</body>
+</html>
